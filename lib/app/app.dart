@@ -31,62 +31,101 @@ class SafeLabApp extends StatefulWidget {
   State<SafeLabApp> createState() => _SafeLabAppState();
 }
 
+/// Owns the shared state. Screens receive it through their constructors and ask
+/// for changes through callbacks; `setState` then rebuilds the app.
 class _SafeLabAppState extends State<SafeLabApp> {
-  late final SafeLabState state;
+  late SafeLabState _state;
 
   @override
   void initState() {
     super.initState();
-    state = SafeLabState(
-      widget.store,
-      preferencesStore: widget.preferencesStore,
-      preferences: widget.preferences,
+    _state = SafeLabState(store: widget.store, preferences: widget.preferences);
+  }
+
+  void _toggleTheme() => _changePreferences(_state.withThemeToggled());
+
+  void _toggleLanguage() => _changePreferences(_state.withLanguageToggled());
+
+  /// Applies the change at once and then stores it.
+  Future<void> _changePreferences(SafeLabState next) async {
+    setState(() => _state = next);
+    await savePreferencesSafely(
+      widget.preferencesStore,
+      next.preferences,
+      onError: (error) => debugPrint('Preferences were not saved: $error'),
     );
   }
 
-  @override
-  void dispose() {
-    state.dispose();
-    super.dispose();
+  bool _signIn(String identifier, String password) =>
+      _apply(_state.signIn(identifier, password));
+
+  void _signOut() => _apply(_state.signOut());
+
+  bool _saveProfile(ProfileDraft draft) => _apply(_state.withProfile(draft));
+
+  /// Shows [next], unless the operation was rejected.
+  bool _apply(SafeLabState? next) {
+    if (next == null) return false;
+    setState(() => _state = next);
+    return true;
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: state,
-    builder: (context, _) => MaterialApp(
-      title: 'SafeLab Flutter',
-      debugShowCheckedModeBanner: false,
-      theme: safeLabTheme(state.darkMode),
-      // Chosen in the app, not taken from the device: English by default.
-      locale: state.spanish ? spanishLocale : englishLocale,
-      supportedLocales: appLocales,
-      localizationsDelegates: appLocalizationsDelegates,
-      // Keep a phone-sized canvas when presenting the mobile prototype in a
-      // desktop browser. On Android phones the layout remains full-width.
-      builder: (context, child) {
-        if (MediaQuery.sizeOf(context).width < 600) {
-          return child ?? const SizedBox.shrink();
-        }
-        return ColoredBox(
-          color: Theme.of(context).colorScheme.surface,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
-              child: ClipRect(child: child ?? const SizedBox.shrink()),
-            ),
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'SafeLab Flutter',
+    debugShowCheckedModeBanner: false,
+    theme: safeLabTheme(_state.darkMode),
+    // Chosen in the app, not taken from the device: English by default.
+    locale: _state.spanish ? spanishLocale : englishLocale,
+    supportedLocales: appLocales,
+    localizationsDelegates: appLocalizationsDelegates,
+    // Keep a phone-sized canvas when presenting the mobile prototype in a
+    // desktop browser. On Android phones the layout remains full-width.
+    builder: (context, child) {
+      if (MediaQuery.sizeOf(context).width < 600) {
+        return child ?? const SizedBox.shrink();
+      }
+      return ColoredBox(
+        color: Theme.of(context).colorScheme.surface,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: ClipRect(child: child ?? const SizedBox.shrink()),
           ),
-        );
-      },
-      home: state.signedIn
-          ? SafeLabShell(state: state)
-          : LoginScreen(state: state),
-    ),
+        ),
+      );
+    },
+    home: _state.signedIn
+        ? SafeLabShell(
+            state: _state,
+            onToggleTheme: _toggleTheme,
+            onToggleLanguage: _toggleLanguage,
+            onSaveProfile: _saveProfile,
+            onSignOut: _signOut,
+          )
+        : LoginScreen(
+            state: _state,
+            onSignIn: _signIn,
+            onToggleTheme: _toggleTheme,
+            onToggleLanguage: _toggleLanguage,
+          ),
   );
 }
 
 class SafeLabShell extends StatefulWidget {
-  const SafeLabShell({super.key, required this.state});
+  const SafeLabShell({
+    super.key,
+    required this.state,
+    required this.onToggleTheme,
+    required this.onToggleLanguage,
+    required this.onSaveProfile,
+    required this.onSignOut,
+  });
   final SafeLabState state;
+  final VoidCallback onToggleTheme;
+  final VoidCallback onToggleLanguage;
+  final bool Function(ProfileDraft draft) onSaveProfile;
+  final VoidCallback onSignOut;
 
   @override
   State<SafeLabShell> createState() => _SafeLabShellState();
@@ -111,8 +150,8 @@ class _SafeLabShellState extends State<SafeLabShell> {
       selectPage('overview');
       return;
     }
-    final previous = history.removeLast();
     setState(() {
+      final previous = history.removeLast();
       page = previous.$1;
       recordId = previous.$2;
     });
@@ -162,8 +201,12 @@ class _SafeLabShellState extends State<SafeLabShell> {
       ),
       'users' => UsersScreen(state: state, onNavigate: navigate),
       'userDetail' => UserDetailScreen(state: state, userId: recordId),
-      'profile' => ProfileScreen(state: state),
-      'more' => MoreScreen(state: state, onNavigate: navigate),
+      'profile' => ProfileScreen(state: state, onSave: widget.onSaveProfile),
+      'more' => MoreScreen(
+        state: state,
+        onNavigate: navigate,
+        onSignOut: widget.onSignOut,
+      ),
       'sensors' || 'alerts' || 'equipment' || 'activity' || 'subscriptions' =>
         OperationsScreen(state: state, kind: page, onNavigate: navigate),
       _ when page.startsWith('recordDetail:') => OperationDetailScreen(
@@ -253,8 +296,11 @@ class _SafeLabShellState extends State<SafeLabShell> {
           ],
         ),
         actions: [
-          ThemeToggleButton(state: state),
-          LanguageToggleButton(state: state),
+          ThemeToggleButton(state: state, onPressed: widget.onToggleTheme),
+          LanguageToggleButton(
+            state: state,
+            onPressed: widget.onToggleLanguage,
+          ),
           IconButton(
             onPressed: () => navigate('profile'),
             tooltip: state.t('Open my profile', 'Abrir mi perfil'),

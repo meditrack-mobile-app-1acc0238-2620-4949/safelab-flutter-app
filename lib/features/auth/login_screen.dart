@@ -6,8 +6,19 @@ import '../../app/appearance_controls.dart';
 import '../../shared/widgets/safelab_widgets.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key, required this.state});
+  const LoginScreen({
+    super.key,
+    required this.state,
+    required this.onSignIn,
+    required this.onToggleTheme,
+    required this.onToggleLanguage,
+  });
   final SafeLabState state;
+
+  /// Returns `false` if the sign-in is rejected.
+  final bool Function(String identifier, String password) onSignIn;
+  final VoidCallback onToggleTheme;
+  final VoidCallback onToggleLanguage;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -28,7 +39,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   void submit() {
     FocusScope.of(context).unfocus();
-    if (!widget.state.signIn(email.text, password.text)) {
+    if (!widget.onSignIn(email.text, password.text)) {
       setState(
         () => error = widget.state.t(
           'Select a demo account and enter a nonempty password.',
@@ -80,8 +91,14 @@ class _LoginScreenState extends State<LoginScreen> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: [
-                            ThemeToggleButton(state: state),
-                            LanguageToggleButton(state: state),
+                            ThemeToggleButton(
+                              state: state,
+                              onPressed: widget.onToggleTheme,
+                            ),
+                            LanguageToggleButton(
+                              state: state,
+                              onPressed: widget.onToggleLanguage,
+                            ),
                           ],
                         ),
                       ),

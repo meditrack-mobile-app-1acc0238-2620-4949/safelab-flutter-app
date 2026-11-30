@@ -1,81 +1,74 @@
-import 'package:flutter/foundation.dart';
-
 import '../core/demo_store.dart';
 import '../shared/application/preferences_store.dart';
 
-class SafeLabState extends ChangeNotifier {
-  SafeLabState(
-    this.store, {
-    required this._preferencesStore,
-    this._preferences = const AppPreferences(),
+/// Values typed in the profile form.
+typedef ProfileDraft = ({String firstName, String lastName, String phone});
+
+/// State shared by the screens: the signed-in user and the preferences.
+///
+/// It never changes. Each operation returns the next state, which `SafeLabApp`
+/// keeps with `setState`.
+class SafeLabState {
+  const SafeLabState({
+    required this.store,
+    this.preferences = const AppPreferences(),
+    this.user,
   });
 
   final DemoStore store;
-  final PreferencesStore _preferencesStore;
-  AppPreferences _preferences;
-  Map<String, dynamic>? _currentUser;
+  final AppPreferences preferences;
 
-  bool get darkMode => _preferences.darkMode;
-  bool get spanish => _preferences.spanish;
-  Map<String, dynamic>? get user => _currentUser;
-  bool get signedIn => _currentUser != null;
-  bool get isPlatform => _currentUser?['role'] == 'platformAdmin';
-  String? get organizationId => _currentUser?['organizationId'] as String?;
-  String get organizationName =>
-      field(_currentUser ?? {}, 'organization', 'SafeLab');
+  /// `null` while signed out.
+  final Map<String, dynamic>? user;
+
+  bool get darkMode => preferences.darkMode;
+  bool get spanish => preferences.spanish;
+  bool get signedIn => user != null;
+  bool get isPlatform => user?['role'] == 'platformAdmin';
+  String? get organizationId => user?['organizationId'] as String?;
+  String get organizationName => field(user ?? {}, 'organization', 'SafeLab');
 
   String t(String en, String es) => spanish ? es : en;
 
+  SafeLabState withThemeToggled() =>
+      _withPreferences(preferences.copyWith(darkMode: !darkMode));
+
+  SafeLabState withLanguageToggled() =>
+      _withPreferences(preferences.copyWith(spanish: !spanish));
+
   /// This is intentionally NOT authentication. The offline prototype simply
   /// selects one fictional record; any nonempty password is accepted.
-  bool signIn(String identifier, String password) {
-    if (password.isEmpty) return false;
+  /// Returns `null` if the sign-in is rejected.
+  SafeLabState? signIn(String identifier, String password) {
+    if (password.isEmpty) return null;
     final account = store.findAccount(identifier);
-    if (account == null) return false;
-    _currentUser = Map<String, dynamic>.from(account);
-    notifyListeners();
-    return true;
+    return account == null ? null : _withUser(account);
   }
 
-  void signOut() {
-    _currentUser = null;
-    notifyListeners();
+  SafeLabState signOut() => _withUser(null);
+
+  /// Returns `null` if nobody is signed in or a name is blank.
+  SafeLabState? withProfile(ProfileDraft draft) {
+    final current = user;
+    final firstName = draft.firstName.trim();
+    final lastName = draft.lastName.trim();
+    if (current == null || firstName.isEmpty || lastName.isEmpty) return null;
+    return _withUser({
+      ...current,
+      'firstName': firstName,
+      'lastName': lastName,
+      'fullName': '$firstName $lastName',
+      'phone': draft.phone.trim(),
+      'initials': '${firstName[0]}${lastName[0]}'.toUpperCase(),
+    });
   }
 
-  Future<void> toggleTheme() =>
-      _changePreferences(_preferences.copyWith(darkMode: !darkMode));
+  SafeLabState _withPreferences(AppPreferences preferences) =>
+      SafeLabState(store: store, preferences: preferences, user: user);
 
-  Future<void> toggleLanguage() =>
-      _changePreferences(_preferences.copyWith(spanish: !spanish));
-
-  /// Applies the change at once and then stores it. If storing fails, the
-  /// change still holds until the app closes.
-  Future<void> _changePreferences(AppPreferences preferences) async {
-    _preferences = preferences;
-    notifyListeners();
-    try {
-      await _preferencesStore.save(preferences);
-    } catch (error) {
-      debugPrint('Preferences were not saved: $error');
-    }
-  }
-
-  void updateProfile({
-    required String firstName,
-    required String lastName,
-    required String phone,
-  }) {
-    if (_currentUser == null) return;
-    _currentUser = {
-      ..._currentUser!,
-      'firstName': firstName.trim(),
-      'lastName': lastName.trim(),
-      'fullName': '${firstName.trim()} ${lastName.trim()}'.trim(),
-      'phone': phone.trim(),
-      'initials':
-          '${firstName.trim().isNotEmpty ? firstName.trim()[0] : ''}${lastName.trim().isNotEmpty ? lastName.trim()[0] : ''}'
-              .toUpperCase(),
-    };
-    notifyListeners();
-  }
+  SafeLabState _withUser(Map<String, dynamic>? user) => SafeLabState(
+    store: store,
+    preferences: preferences,
+    user: user == null ? null : Map.unmodifiable(user),
+  );
 }

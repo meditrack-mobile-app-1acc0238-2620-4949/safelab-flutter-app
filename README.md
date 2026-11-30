@@ -34,9 +34,20 @@ English (`en_US`) is the default and Latin American Spanish (`es_419`) can be se
 - Texts of the app are written next to the widget that shows them, as `state.t('English', 'Español')`.
 - Texts and date formats of Flutter's own widgets come from the official `flutter_localizations` delegates of the Flutter SDK (see `lib/app/app_localizations.dart`).
 
+## State management
+
+The app uses only `StatelessWidget`, `StatefulWidget` and `setState`.
+
+- `SafeLabApp` (`lib/app/app.dart`) owns the shared state: one `SafeLabState` (`lib/app/app_state.dart`) with the signed-in user, the theme and the language.
+- `SafeLabState` is plain Dart and never changes. Each operation returns the next state, which `SafeLabApp` applies with `setState`.
+- Screens receive the state through their constructors and ask for changes through callbacks such as `onSignIn` or `onToggleTheme`.
+- State used by a single screen stays in that screen: the open page, the sign-in form, the selected tab or the text fields of a dialog.
+
 ## Scope and limitations
 
-This is an **offline frontend prototype** with mock data bundled in `assets/data/demo.json`. **No Spring Boot / Neon integration, network login, session tokens, persistence or backend CRUD** are implemented. The sign-in screen selects a known mock identity when a nonempty password is entered; this is **not an authentication mechanism**. Profile edits are temporary in-memory UI changes until the app is restarted.
+This is an **offline frontend prototype** with mock data bundled in `assets/data/demo.json`. **No Spring Boot / Neon integration, network login, session tokens or backend CRUD** are connected to the screens yet. The sign-in screen selects a known mock identity when a nonempty password is entered; this is **not an authentication mechanism**.
+
+The **theme and language are stored on the device** (SQLite) and kept after restarting the app and after signing out. Profile edits are temporary in-memory changes, lost when signing out or restarting the app.
 
 The provided fixture was derived from the Android repository but **removes all password fields**. Only fictional demonstration records are included. The Android application remains the primary fully integrated product.
 

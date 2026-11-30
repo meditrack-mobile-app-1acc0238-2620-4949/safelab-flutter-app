@@ -5,12 +5,17 @@ import 'app_theme.dart';
 
 /// Switches between the light and dark themes.
 class ThemeToggleButton extends StatelessWidget {
-  const ThemeToggleButton({super.key, required this.state});
+  const ThemeToggleButton({
+    super.key,
+    required this.state,
+    required this.onPressed,
+  });
   final SafeLabState state;
+  final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) => IconButton(
-    onPressed: state.toggleTheme,
+    onPressed: onPressed,
     tooltip: state.darkMode
         ? state.t('Switch to light theme', 'Activar modo claro')
         : state.t('Switch to dark theme', 'Activar modo oscuro'),
@@ -22,12 +27,17 @@ class ThemeToggleButton extends StatelessWidget {
 
 /// Switches between English and Spanish, showing the current language.
 class LanguageToggleButton extends StatelessWidget {
-  const LanguageToggleButton({super.key, required this.state});
+  const LanguageToggleButton({
+    super.key,
+    required this.state,
+    required this.onPressed,
+  });
   final SafeLabState state;
+  final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) => IconButton(
-    onPressed: state.toggleLanguage,
+    onPressed: onPressed,
     // Written in the language it switches to, for those who need it.
     tooltip: state.t('Cambiar a español', 'Switch to English'),
     icon: ExcludeSemantics(

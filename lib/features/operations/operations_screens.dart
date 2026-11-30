@@ -181,9 +181,15 @@ class OperationDetailScreen extends StatelessWidget {
 }
 
 class MoreScreen extends StatelessWidget {
-  const MoreScreen({super.key, required this.state, required this.onNavigate});
+  const MoreScreen({
+    super.key,
+    required this.state,
+    required this.onNavigate,
+    required this.onSignOut,
+  });
   final SafeLabState state;
   final NavigateTo onNavigate;
+  final VoidCallback onSignOut;
 
   @override
   Widget build(BuildContext context) => ScreenBody(
@@ -232,7 +238,7 @@ class MoreScreen extends StatelessWidget {
       ),
       SectionTitle(state.t('Session', 'Sesión')),
       SafeLabPanel(
-        onTap: state.signOut,
+        onTap: onSignOut,
         child: Row(
           children: [
             const Icon(Icons.logout, color: SafeLabPalette.danger),

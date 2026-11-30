@@ -29,3 +29,17 @@ Future<AppPreferences> loadPreferencesOrDefault(PreferencesStore store) async {
     return const AppPreferences();
   }
 }
+
+/// Saves the preferences. A storage failure is reported to [onError] instead of
+/// being thrown: the choice still holds until the app closes.
+Future<void> savePreferencesSafely(
+  PreferencesStore store,
+  AppPreferences preferences, {
+  required void Function(Object error) onError,
+}) async {
+  try {
+    await store.save(preferences);
+  } catch (error) {
+    onError(error);
+  }
+}

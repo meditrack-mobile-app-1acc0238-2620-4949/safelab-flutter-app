@@ -1,8 +1,9 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:safelab_flutter_app/app/app_state.dart';
 import 'package:safelab_flutter_app/core/demo_store.dart';
 import 'package:safelab_flutter_app/shared/application/preferences_store.dart';
 
+import '../support/app_robot.dart';
 import '../support/fake_preferences_store.dart';
 
 void main() {
@@ -11,53 +12,65 @@ void main() {
 
   setUpAll(() async => demoStore = await DemoStore.load());
 
-  Future<SafeLabState> start(PreferencesStore store) async => SafeLabState(
-    demoStore,
-    preferencesStore: store,
-    preferences: await loadPreferencesOrDefault(store),
-  );
+  testWidgets('starts light and in English when nothing is saved', (
+    tester,
+  ) async {
+    await launchApp(tester, demoStore, FakePreferencesStore());
 
-  test('starts light and in English when nothing is saved', () async {
-    final state = await start(FakePreferencesStore());
-
-    expect(state.darkMode, isFalse);
-    expect(state.spanish, isFalse);
+    expect(shownBrightness(tester), Brightness.light);
+    expect(find.text('Email or username'), findsOneWidget);
   });
 
-  test('keeps the theme and language after a restart', () async {
+  testWidgets('keeps the theme and language after a restart', (tester) async {
     final store = FakePreferencesStore();
-    final state = await start(store);
+    await launchApp(tester, demoStore, store);
 
-    await state.toggleTheme();
-    await state.toggleLanguage();
-    final restarted = await start(store);
+    await tester.tap(find.byTooltip('Switch to dark theme'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Cambiar a español'));
+    await tester.pumpAndSettle();
+    await launchApp(tester, demoStore, store);
 
-    expect(restarted.darkMode, isTrue);
-    expect(restarted.spanish, isTrue);
+    expect(shownBrightness(tester), Brightness.dark);
+    expect(find.text('Correo o usuario'), findsOneWidget);
   });
 
-  test('keeps the theme and language after signing out', () async {
+  testWidgets('keeps the theme and language after signing out', (tester) async {
     final store = FakePreferencesStore(
       saved: const AppPreferences(darkMode: true, spanish: true),
     );
-    final state = await start(store);
-    state.signIn('gerente.andes@safelab.test', 'any password');
+    await launchApp(tester, demoStore, store);
+    await signInAsManager(tester);
+    await openTab(tester, 'Más');
 
-    state.signOut();
+    await tester.tap(find.text('Cerrar sesión'));
+    await tester.pumpAndSettle();
 
-    expect(state.darkMode, isTrue);
-    expect(state.spanish, isTrue);
+    expect(find.text('Correo o usuario'), findsOneWidget);
+    expect(shownBrightness(tester), Brightness.dark);
     expect(store.saved.darkMode, isTrue);
+    expect(store.saved.spanish, isTrue);
   });
 
-  test('keeps working when the storage fails', () async {
-    final state = await start(FakePreferencesStore(failing: true));
-    var notifications = 0;
-    state.addListener(() => notifications++);
+  testWidgets('keeps working when the storage fails', (tester) async {
+    await launchApp(tester, demoStore, FakePreferencesStore(failing: true));
 
-    await state.toggleTheme();
+    await tester.tap(find.byTooltip('Switch to dark theme'));
+    await tester.pumpAndSettle();
 
-    expect(state.darkMode, isTrue);
-    expect(notifications, 1);
+    expect(shownBrightness(tester), Brightness.dark);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('reports a storage failure instead of throwing', () async {
+    Object? reported;
+
+    await savePreferencesSafely(
+      FakePreferencesStore(failing: true),
+      const AppPreferences(darkMode: true),
+      onError: (error) => reported = error,
+    );
+
+    expect(reported, isStateError);
   });
 }
