@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../app/app_theme.dart';
-import '../../core/demo_store.dart';
 
 typedef NavigateTo = void Function(String destination, {String? id});
 
@@ -48,7 +47,7 @@ class SafeLabPanel extends StatelessWidget {
           gradient: gradient ? safeLabGradient(context) : null,
           borderRadius: BorderRadius.circular(24),
           border: Border.all(
-            color: Theme.of(context).colorScheme.outline.withOpacity(.06),
+            color: Theme.of(context).colorScheme.outline.withValues(alpha: .06),
           ),
         ),
         child: child,
@@ -151,7 +150,7 @@ class StatusPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
       decoration: BoxDecoration(
-        color: tint.withOpacity(.13),
+        color: tint.withValues(alpha: .13),
         borderRadius: BorderRadius.circular(99),
       ),
       child: Text(
@@ -195,7 +194,7 @@ class MetricCard extends StatelessWidget {
           height: 50,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: color.withOpacity(.12),
+            color: color.withValues(alpha: .12),
             borderRadius: BorderRadius.circular(14),
           ),
           child: Icon(icon, color: color, size: 22),
@@ -314,8 +313,7 @@ class RecordCard extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           if (status != null) StatusPill(status!),
-          if (onTap != null)
-            Icon(icon, color: SafeLabPalette.primary, size: 24),
+          if (onTap != null) Icon(icon, color: accentColor(context), size: 24),
         ],
       ),
     ),
@@ -357,7 +355,7 @@ class EmptyState extends StatelessWidget {
   Widget build(BuildContext context) => SafeLabPanel(
     child: Row(
       children: [
-        const Icon(Icons.info_outline_rounded, color: SafeLabPalette.primary),
+        Icon(Icons.info_outline_rounded, color: accentColor(context)),
         const SizedBox(width: 12),
         Expanded(
           child: Text(message, style: TextStyle(color: mutedColor(context))),
