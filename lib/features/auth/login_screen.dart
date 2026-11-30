@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/app_state.dart';
 import '../../app/app_theme.dart';
+import '../../app/appearance_controls.dart';
 import '../../shared/widgets/safelab_widgets.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -52,7 +53,9 @@ class _LoginScreenState extends State<LoginScreen> {
               height: 350,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: SafeLabPalette.primary.withOpacity(dark ? .12 : .09),
+                color: SafeLabPalette.primary.withValues(
+                  alpha: dark ? .12 : .09,
+                ),
               ),
             ),
           ),
@@ -62,7 +65,7 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Icon(
               Icons.science_outlined,
               size: 420,
-              color: SafeLabPalette.primary.withOpacity(.075),
+              color: SafeLabPalette.primary.withValues(alpha: .075),
             ),
           ),
           SafeArea(
@@ -77,30 +80,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: [
-                            IconButton(
-                              icon: Icon(
-                                dark
-                                    ? Icons.light_mode_outlined
-                                    : Icons.dark_mode_outlined,
-                              ),
-                              onPressed: state.toggleTheme,
-                              tooltip: 'Toggle theme',
-                            ),
-                            const SizedBox(width: 4),
-                            CircleAvatar(
-                              backgroundColor: SafeLabPalette.primary,
-                              radius: 26,
-                              child: TextButton(
-                                onPressed: state.toggleLanguage,
-                                child: Text(
-                                  state.spanish ? 'ES' : 'EN',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                            ),
+                            ThemeToggleButton(state: state),
+                            LanguageToggleButton(state: state),
                           ],
                         ),
                       ),
@@ -166,6 +147,15 @@ class _LoginScreenState extends State<LoginScreen> {
                                   labelText: state.t('Password', 'Contraseña'),
                                   prefixIcon: const Icon(Icons.lock_outline),
                                   suffixIcon: IconButton(
+                                    tooltip: obscure
+                                        ? state.t(
+                                            'Show password',
+                                            'Mostrar contraseña',
+                                          )
+                                        : state.t(
+                                            'Hide password',
+                                            'Ocultar contraseña',
+                                          ),
                                     icon: Icon(
                                       obscure
                                           ? Icons.visibility_off_outlined
@@ -180,8 +170,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                 const SizedBox(height: 12),
                                 Text(
                                   error!,
-                                  style: const TextStyle(
-                                    color: SafeLabPalette.danger,
+                                  style: TextStyle(
+                                    color: Theme.of(context).colorScheme.error,
                                   ),
                                 ),
                               ],

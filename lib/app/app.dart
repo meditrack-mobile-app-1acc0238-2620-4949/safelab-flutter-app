@@ -7,13 +7,25 @@ import '../features/operations/operations_screens.dart';
 import '../features/organizations/organizations_screens.dart';
 import '../features/profile/profile_screen.dart';
 import '../features/users/users_screens.dart';
+import '../shared/application/preferences_store.dart';
 import '../shared/widgets/safelab_widgets.dart';
+import 'app_localizations.dart';
 import 'app_state.dart';
 import 'app_theme.dart';
+import 'appearance_controls.dart';
 
 class SafeLabApp extends StatefulWidget {
-  const SafeLabApp({super.key, required this.store});
+  const SafeLabApp({
+    super.key,
+    required this.store,
+    required this.preferencesStore,
+    this.preferences = const AppPreferences(),
+  });
   final DemoStore store;
+  final PreferencesStore preferencesStore;
+
+  /// Preferences stored on a previous run.
+  final AppPreferences preferences;
 
   @override
   State<SafeLabApp> createState() => _SafeLabAppState();
@@ -25,7 +37,11 @@ class _SafeLabAppState extends State<SafeLabApp> {
   @override
   void initState() {
     super.initState();
-    state = SafeLabState(widget.store);
+    state = SafeLabState(
+      widget.store,
+      preferencesStore: widget.preferencesStore,
+      preferences: widget.preferences,
+    );
   }
 
   @override
@@ -41,6 +57,10 @@ class _SafeLabAppState extends State<SafeLabApp> {
       title: 'SafeLab Flutter',
       debugShowCheckedModeBanner: false,
       theme: safeLabTheme(state.darkMode),
+      // Chosen in the app, not taken from the device: English by default.
+      locale: state.spanish ? spanishLocale : englishLocale,
+      supportedLocales: appLocales,
+      localizationsDelegates: appLocalizationsDelegates,
       // Keep a phone-sized canvas when presenting the mobile prototype in a
       // desktop browser. On Android phones the layout remains full-width.
       builder: (context, child) {
@@ -205,11 +225,8 @@ class _SafeLabShellState extends State<SafeLabShell> {
         leading: history.isNotEmpty
             ? IconButton(
                 onPressed: goBack,
-                icon: const Icon(
-                  Icons.arrow_back,
-                  color: SafeLabPalette.primary,
-                ),
-                tooltip: 'Back',
+                icon: Icon(Icons.arrow_back, color: accentColor(context)),
+                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
               )
             : Padding(
                 padding: const EdgeInsets.only(left: 15, top: 12, bottom: 12),
@@ -236,67 +253,36 @@ class _SafeLabShellState extends State<SafeLabShell> {
           ],
         ),
         actions: [
+          ThemeToggleButton(state: state),
+          LanguageToggleButton(state: state),
           IconButton(
-            onPressed: state.toggleTheme,
-            icon: Icon(
-              state.darkMode
-                  ? Icons.light_mode_outlined
-                  : Icons.dark_mode_outlined,
-            ),
-            tooltip: 'Theme',
-          ),
-          InkWell(
-            onTap: state.toggleLanguage,
-            borderRadius: BorderRadius.circular(50),
-            child: CircleAvatar(
-              radius: 21,
-              backgroundColor: SafeLabPalette.primary,
-              child: Text(
-                state.spanish ? 'ES' : 'EN',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 7),
-          InkWell(
-            onTap: () => navigate('profile'),
-            borderRadius: BorderRadius.circular(50),
-            child: CircleAvatar(
-              radius: 21,
+            onPressed: () => navigate('profile'),
+            tooltip: state.t('Open my profile', 'Abrir mi perfil'),
+            icon: CircleAvatar(
+              radius: 17,
               backgroundColor: SafeLabPalette.blue,
               child: Text(
                 field(state.user ?? {}, 'initials', 'SL'),
+                textScaler: TextScaler.noScaling,
                 style: const TextStyle(
                   color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 13,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 12,
                 ),
               ),
             ),
           ),
-          const SizedBox(width: 13),
+          const SizedBox(width: 6),
         ],
       ),
       body: body,
       bottomNavigationBar: NavigationBar(
-        backgroundColor: panelColor(context),
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        indicatorColor: state.darkMode
-            ? const Color(0xFFE4DFFF)
-            : const Color(0xFFEDE9FE),
         selectedIndex: selected < 0 ? 0 : selected,
         onDestinationSelected: (index) => selectPage(destinations[index].$1),
         destinations: destinations
             .map(
-              (item) => NavigationDestination(
-                icon: Icon(item.$3, color: mutedColor(context)),
-                selectedIcon: Icon(item.$3, color: SafeLabPalette.primary),
-                label: item.$2,
-              ),
+              (item) =>
+                  NavigationDestination(icon: Icon(item.$3), label: item.$2),
             )
             .toList(),
       ),

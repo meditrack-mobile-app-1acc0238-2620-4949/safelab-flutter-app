@@ -1,15 +1,22 @@
 import 'package:flutter/foundation.dart';
 
 import '../core/demo_store.dart';
+import '../shared/application/preferences_store.dart';
 
 class SafeLabState extends ChangeNotifier {
-  SafeLabState(this.store);
+  SafeLabState(
+    this.store, {
+    required this._preferencesStore,
+    this._preferences = const AppPreferences(),
+  });
 
   final DemoStore store;
+  final PreferencesStore _preferencesStore;
+  AppPreferences _preferences;
   Map<String, dynamic>? _currentUser;
-  bool darkMode = true;
-  bool spanish = false;
 
+  bool get darkMode => _preferences.darkMode;
+  bool get spanish => _preferences.spanish;
   Map<String, dynamic>? get user => _currentUser;
   bool get signedIn => _currentUser != null;
   bool get isPlatform => _currentUser?['role'] == 'platformAdmin';
@@ -35,14 +42,22 @@ class SafeLabState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void toggleTheme() {
-    darkMode = !darkMode;
-    notifyListeners();
-  }
+  Future<void> toggleTheme() =>
+      _changePreferences(_preferences.copyWith(darkMode: !darkMode));
 
-  void toggleLanguage() {
-    spanish = !spanish;
+  Future<void> toggleLanguage() =>
+      _changePreferences(_preferences.copyWith(spanish: !spanish));
+
+  /// Applies the change at once and then stores it. If storing fails, the
+  /// change still holds until the app closes.
+  Future<void> _changePreferences(AppPreferences preferences) async {
+    _preferences = preferences;
     notifyListeners();
+    try {
+      await _preferencesStore.save(preferences);
+    } catch (error) {
+      debugPrint('Preferences were not saved: $error');
+    }
   }
 
   void updateProfile({

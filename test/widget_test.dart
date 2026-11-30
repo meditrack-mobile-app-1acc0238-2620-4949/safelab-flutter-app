@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:safelab_flutter_app/app/app.dart';
 import 'package:safelab_flutter_app/core/demo_store.dart';
 
+import 'support/fake_preferences_store.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -10,7 +12,9 @@ void main() {
     tester,
   ) async {
     final store = await DemoStore.load();
-    await tester.pumpWidget(SafeLabApp(store: store));
+    await tester.pumpWidget(
+      SafeLabApp(store: store, preferencesStore: FakePreferencesStore()),
+    );
     await tester.enterText(
       find.byKey(const Key('loginIdentifier')),
       'gerente.andes@safelab.test',
