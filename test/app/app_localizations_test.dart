@@ -1,31 +1,17 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:safelab_flutter_app/app/app.dart';
-import 'package:safelab_flutter_app/core/demo_store.dart';
 import 'package:safelab_flutter_app/shared/application/preferences_store.dart';
 
+import '../support/app_robot.dart';
 import '../support/fake_preferences_store.dart';
 
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
-  late DemoStore demoStore;
-
-  setUpAll(() async => demoStore = await DemoStore.load());
-
   Future<void> pumpApp(
     WidgetTester tester, {
     AppPreferences preferences = const AppPreferences(),
-  }) async {
-    await tester.pumpWidget(
-      SafeLabApp(
-        store: demoStore,
-        preferencesStore: FakePreferencesStore(saved: preferences),
-        preferences: preferences,
-      ),
-    );
-    await tester.pumpAndSettle();
-  }
+  }) =>
+      launchApp(tester, preferences: FakePreferencesStore(saved: preferences));
 
   BuildContext screen(WidgetTester tester) =>
       tester.element(find.byType(Scaffold).first);
@@ -51,7 +37,7 @@ void main() {
     expect(MaterialLocalizations.of(context).backButtonTooltip, 'Atrás');
     expect(WidgetsLocalizations.of(context).copyButtonLabel, 'Copiar');
     expect(CupertinoLocalizations.of(context).pasteButtonLabel, 'Pegar');
-    expect(find.text('Ingresar'), findsOneWidget);
+    expect(find.text('Correo o usuario'), findsOneWidget);
     expect(find.byTooltip('Activar modo oscuro'), findsOneWidget);
     expect(find.byTooltip('Switch to English'), findsOneWidget);
     expect(find.byTooltip('Mostrar contraseña'), findsOneWidget);

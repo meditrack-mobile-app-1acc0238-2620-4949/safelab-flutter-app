@@ -1,21 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:safelab_flutter_app/core/demo_store.dart';
 import 'package:safelab_flutter_app/shared/application/preferences_store.dart';
 
 import '../support/app_robot.dart';
 import '../support/fake_preferences_store.dart';
 
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
-  late DemoStore demoStore;
-
-  setUpAll(() async => demoStore = await DemoStore.load());
-
   testWidgets('starts light and in English when nothing is saved', (
     tester,
   ) async {
-    await launchApp(tester, demoStore, FakePreferencesStore());
+    await launchApp(tester);
 
     expect(shownBrightness(tester), Brightness.light);
     expect(find.text('Email or username'), findsOneWidget);
@@ -23,13 +17,13 @@ void main() {
 
   testWidgets('keeps the theme and language after a restart', (tester) async {
     final store = FakePreferencesStore();
-    await launchApp(tester, demoStore, store);
+    await launchApp(tester, preferences: store);
 
     await tester.tap(find.byTooltip('Switch to dark theme'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Cambiar a español'));
     await tester.pumpAndSettle();
-    await launchApp(tester, demoStore, store);
+    await launchApp(tester, preferences: store);
 
     expect(shownBrightness(tester), Brightness.dark);
     expect(find.text('Correo o usuario'), findsOneWidget);
@@ -39,8 +33,8 @@ void main() {
     final store = FakePreferencesStore(
       saved: const AppPreferences(darkMode: true, spanish: true),
     );
-    await launchApp(tester, demoStore, store);
-    await signInAsManager(tester);
+    await launchApp(tester, preferences: store);
+    await signIn(tester);
     await openTab(tester, 'Más');
 
     await tester.tap(find.text('Cerrar sesión'));
@@ -53,7 +47,7 @@ void main() {
   });
 
   testWidgets('keeps working when the storage fails', (tester) async {
-    await launchApp(tester, demoStore, FakePreferencesStore(failing: true));
+    await launchApp(tester, preferences: FakePreferencesStore(failing: true));
 
     await tester.tap(find.byTooltip('Switch to dark theme'));
     await tester.pumpAndSettle();

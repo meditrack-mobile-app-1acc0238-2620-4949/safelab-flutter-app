@@ -1,5 +1,5 @@
 name: safelab_flutter_app
-description: SafeLab - Cross-platform Flutter UI prototype (AV2).
+description: SafeLab - Cold-chain monitoring app built with Flutter.
 publish_to: none
 version: 0.3.2+3
 
@@ -24,4 +24,3 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/safelab_shield.png
-    - assets/data/demo.json

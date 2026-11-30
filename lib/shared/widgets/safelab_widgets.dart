@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../app/app_theme.dart';
 
-typedef NavigateTo = void Function(String destination, {String? id});
-
 class BrandLogo extends StatelessWidget {
   const BrandLogo({super.key, this.size = 48});
   final double size;
