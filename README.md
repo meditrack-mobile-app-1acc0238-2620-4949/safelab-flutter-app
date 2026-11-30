@@ -27,6 +27,13 @@ android/              # Android Flutter embedding / Gradle platform files
 web/                  # Web entrypoint for optional previews
 ```
 
+## Languages
+
+English (`en_US`) is the default and Latin American Spanish (`es_419`) can be selected in the app.
+
+- Texts of the app are written next to the widget that shows them, as `state.t('English', 'Español')`.
+- Texts and date formats of Flutter's own widgets come from the official `flutter_localizations` delegates of the Flutter SDK (see `lib/app/app_localizations.dart`).
+
 ## Scope and limitations
 
 This is an **offline frontend prototype** with mock data bundled in `assets/data/demo.json`. **No Spring Boot / Neon integration, network login, session tokens, persistence or backend CRUD** are implemented. The sign-in screen selects a known mock identity when a nonempty password is entered; this is **not an authentication mechanism**. Profile edits are temporary in-memory UI changes until the app is restarted.

@@ -57,6 +57,23 @@ void main() {
     expect(find.byTooltip('Mostrar contraseña'), findsOneWidget);
   });
 
+  testWidgets('formats dates in the active language', (tester) async {
+    await pumpApp(tester);
+    final month = DateTime(2026, 11);
+
+    expect(
+      MaterialLocalizations.of(screen(tester)).formatMonthYear(month),
+      'November 2026',
+    );
+
+    await tester.tap(find.byTooltip('Cambiar a español'));
+    await tester.pumpAndSettle();
+
+    final spanish = MaterialLocalizations.of(screen(tester));
+    expect(spanish.formatMonthYear(month), 'noviembre de 2026');
+    expect(spanish.datePickerHelpText, 'Selecciona una fecha');
+  });
+
   testWidgets('shows the text selection menu in Spanish', (tester) async {
     await pumpApp(tester, preferences: const AppPreferences(spanish: true));
     final field = find.byKey(const Key('loginIdentifier'));
