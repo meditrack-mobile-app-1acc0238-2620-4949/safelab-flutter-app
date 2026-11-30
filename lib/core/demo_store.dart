@@ -29,7 +29,9 @@ class DemoStore {
   List<Map<String, dynamic>> get auditLogs => records('auditLogs');
 
   List<Map<String, dynamic>> forOrganization(
-      String key, String? organizationId) {
+    String key,
+    String? organizationId,
+  ) {
     final items = records(key);
     if (organizationId == null) return items;
     return items.where((e) => e['organizationId'] == organizationId).toList();
@@ -61,7 +63,8 @@ String field(Map<String, dynamic> item, String key, [String fallback = '—']) {
 }
 
 String personName(Map<String, dynamic> user) {
-  final name = '${field(user, 'firstName', '')} ${field(user, 'lastName', '')}'.trim();
+  final name = '${field(user, 'firstName', '')} ${field(user, 'lastName', '')}'
+      .trim();
   return name.isEmpty ? field(user, 'email') : name;
 }
 

@@ -14,7 +14,8 @@ class SafeLabState extends ChangeNotifier {
   bool get signedIn => _currentUser != null;
   bool get isPlatform => _currentUser?['role'] == 'platformAdmin';
   String? get organizationId => _currentUser?['organizationId'] as String?;
-  String get organizationName => field(_currentUser ?? {}, 'organization', 'SafeLab');
+  String get organizationName =>
+      field(_currentUser ?? {}, 'organization', 'SafeLab');
 
   String t(String en, String es) => spanish ? es : en;
 
@@ -44,14 +45,21 @@ class SafeLabState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void updateProfile({required String firstName, required String lastName, required String phone}) {
+  void updateProfile({
+    required String firstName,
+    required String lastName,
+    required String phone,
+  }) {
     if (_currentUser == null) return;
-    _currentUser = {..._currentUser!,
+    _currentUser = {
+      ..._currentUser!,
       'firstName': firstName.trim(),
       'lastName': lastName.trim(),
       'fullName': '${firstName.trim()} ${lastName.trim()}'.trim(),
       'phone': phone.trim(),
-      'initials': '${firstName.trim().isNotEmpty ? firstName.trim()[0] : ''}${lastName.trim().isNotEmpty ? lastName.trim()[0] : ''}'.toUpperCase(),
+      'initials':
+          '${firstName.trim().isNotEmpty ? firstName.trim()[0] : ''}${lastName.trim().isNotEmpty ? lastName.trim()[0] : ''}'
+              .toUpperCase(),
     };
     notifyListeners();
   }
