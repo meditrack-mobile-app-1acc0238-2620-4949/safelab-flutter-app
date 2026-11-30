@@ -4,6 +4,7 @@ import '../../app/app_state.dart';
 import '../../app/app_theme.dart';
 import '../../app/appearance_controls.dart';
 import '../../shared/widgets/safelab_widgets.dart';
+import 'sign_in_messages.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({
@@ -15,8 +16,8 @@ class LoginScreen extends StatefulWidget {
   });
   final SafeLabState state;
 
-  /// Returns `false` if the sign-in is rejected.
-  final bool Function(String identifier, String password) onSignIn;
+  /// Completes when signed in, and fails if the sign-in is not possible.
+  final Future<void> Function(String identifier, String password) onSignIn;
   final VoidCallback onToggleTheme;
   final VoidCallback onToggleLanguage;
 
@@ -28,7 +29,10 @@ class _LoginScreenState extends State<LoginScreen> {
   final email = TextEditingController();
   final password = TextEditingController();
   bool obscure = true;
-  String? error;
+  bool signingIn = false;
+
+  /// Kept as an error, so that its text follows the language.
+  Object? failure;
 
   @override
   void dispose() {
@@ -37,16 +41,25 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void submit() {
+  Future<void> submit() async {
+    // A write is never sent twice at once.
+    if (signingIn) return;
     FocusScope.of(context).unfocus();
-    if (!widget.onSignIn(email.text, password.text)) {
-      setState(
-        () => error = widget.state.t(
-          'Select a demo account and enter a nonempty password.',
-          'Selecciona una cuenta de prueba y escribe cualquier contraseña no vacía.',
-        ),
-      );
+    setState(() {
+      signingIn = true;
+      failure = null;
+    });
+    try {
+      await widget.onSignIn(email.text, password.text);
+    } on Exception catch (error) {
+      if (mounted) setState(() => failure = error);
+    } finally {
+      if (mounted) setState(() => signingIn = false);
     }
+  }
+
+  void clearFailure(String _) {
+    if (failure != null) setState(() => failure = null);
   }
 
   @override
@@ -117,7 +130,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       Text(
                         state.t(
                           'Clinical cold chain monitoring',
-                          'Monitoreo de cadena de frío clínica',
+                          'Monitoreo de la cadena de frío clínica',
                         ),
                         textAlign: TextAlign.center,
                         style: TextStyle(
@@ -152,13 +165,18 @@ class _LoginScreenState extends State<LoginScreen> {
                                   prefixIcon: const Icon(Icons.person_outline),
                                 ),
                                 keyboardType: TextInputType.emailAddress,
+                                textInputAction: TextInputAction.next,
                                 autocorrect: false,
+                                onChanged: clearFailure,
                               ),
                               const SizedBox(height: 16),
                               TextField(
                                 key: const Key('loginPassword'),
                                 controller: password,
                                 obscureText: obscure,
+                                autocorrect: false,
+                                enableSuggestions: false,
+                                onChanged: clearFailure,
                                 onSubmitted: (_) => submit(),
                                 decoration: InputDecoration(
                                   labelText: state.t('Password', 'Contraseña'),
@@ -183,35 +201,34 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ),
                                 ),
                               ),
-                              if (error != null) ...[
+                              if (failure != null) ...[
                                 const SizedBox(height: 12),
-                                Text(
-                                  error!,
-                                  style: TextStyle(
-                                    color: Theme.of(context).colorScheme.error,
+                                Semantics(
+                                  liveRegion: true,
+                                  child: Text(
+                                    describeSignInError(failure!, state.t),
+                                    style: TextStyle(
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.error,
+                                    ),
                                   ),
                                 ),
                               ],
                               const SizedBox(height: 19),
                               FilledButton(
                                 key: const Key('signInButton'),
-                                onPressed: submit,
-                                child: Text(state.t('Sign in', 'Ingresar')),
+                                onPressed: signingIn ? null : submit,
+                                child: Text(
+                                  state.t('Sign in', 'Iniciar sesión'),
+                                ),
                               ),
                               const SizedBox(height: 12),
                               Center(
                                 child: TextButton(
-                                  onPressed: () => ScaffoldMessenger.of(context)
-                                      .showSnackBar(
-                                        SnackBar(
-                                          content: Text(
-                                            state.t(
-                                              'Demo mode: password recovery is not connected.',
-                                              'Modo demo: recuperación no conectada.',
-                                            ),
-                                          ),
-                                        ),
-                                      ),
+                                  // Password recovery does nothing in Android
+                                  // either: the API does not offer it.
+                                  onPressed: () {},
                                   child: Text(
                                     state.t(
                                       'Forgot password?',
@@ -220,75 +237,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ),
                                 ),
                               ),
-                              const SizedBox(height: 4),
-                              Text(
-                                state.t(
-                                  'OFFLINE UI DEMO · No real authentication',
-                                  'DEMO SIN CONEXIÓN · Sin autenticación real',
-                                ),
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: mutedColor(context),
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
                             ],
                           ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 23),
-                        child: Column(
-                          children: [
-                            Text(
-                              state.t('Demo identities', 'Cuentas ficticias'),
-                              style: TextStyle(
-                                color: mutedColor(context),
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            Wrap(
-                              alignment: WrapAlignment.center,
-                              spacing: 5,
-                              runSpacing: 0,
-                              children: [
-                                TextButton(
-                                  onPressed: () =>
-                                      email.text = 'admin@safelab.test',
-                                  child: Text(
-                                    state.t(
-                                      'Platform admin',
-                                      'Admin plataforma',
-                                    ),
-                                  ),
-                                ),
-                                TextButton(
-                                  onPressed: () =>
-                                      email.text = 'gerente.andes@safelab.test',
-                                  child: Text(state.t('Manager', 'Gerente')),
-                                ),
-                                TextButton(
-                                  onPressed: () => email.text =
-                                      'lab-technician2.andes@safelab.test',
-                                  child: Text(state.t('Employee', 'Empleado')),
-                                ),
-                              ],
-                            ),
-                            Text(
-                              state.t(
-                                'Use any nonempty password to enter this isolated UI prototype.',
-                                'Utiliza cualquier contraseña no vacía para entrar en este prototipo aislado.',
-                              ),
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: mutedColor(context),
-                                fontSize: 11,
-                              ),
-                            ),
-                          ],
                         ),
                       ),
                       const SizedBox(height: 22),
