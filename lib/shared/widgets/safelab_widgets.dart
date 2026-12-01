@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../app/app_theme.dart';
+import '../domain/workspace.dart';
+import '../presentation/error_messages.dart';
+import '../presentation/status_labels.dart';
 
 class BrandLogo extends StatelessWidget {
   const BrandLogo({super.key, this.size = 48});
@@ -117,44 +120,31 @@ class SectionTitle extends StatelessWidget {
 }
 
 class StatusPill extends StatelessWidget {
-  const StatusPill(this.value, {super.key});
+  const StatusPill(
+    this.value, {
+    super.key,
+    required this.collection,
+    required this.t,
+  });
+
+  /// Status as the server writes it.
   final String value;
+  final RecordCollection collection;
+  final Translate t;
+
   @override
   Widget build(BuildContext context) {
-    final normalized = value.toLowerCase();
-    final positive = [
-      'active',
-      'online',
-      'normal',
-      'connected',
-      'compliant',
-      'resolved',
-      'ready',
-      'paid',
-    ].contains(normalized);
-    final dangerous = [
-      'open',
-      'critical',
-      'error',
-      'offline',
-      'violation',
-      'inactive',
-    ].contains(normalized);
-    final tint = positive
-        ? SafeLabPalette.success
-        : dangerous
-        ? SafeLabPalette.danger
-        : SafeLabPalette.amber;
+    final tone = statusTone(value, collection);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
       decoration: BoxDecoration(
-        color: tint.withValues(alpha: .13),
+        color: statusTint(tone).withValues(alpha: .14),
         borderRadius: BorderRadius.circular(99),
       ),
       child: Text(
-        value.isEmpty ? '—' : '${value[0].toUpperCase()}${value.substring(1)}',
+        statusLabel(value, t),
         style: TextStyle(
-          color: tint,
+          color: statusTextColor(context, tone),
           fontWeight: FontWeight.w800,
           fontSize: 12,
         ),
@@ -170,90 +160,81 @@ class MetricCard extends StatelessWidget {
     required this.value,
     required this.subtitle,
     required this.color,
-    required this.icon,
-    this.onTap,
   });
   final String title;
   final String value;
   final String subtitle;
+
+  /// Color of the decorative dot.
   final Color color;
-  final IconData icon;
-  final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => SafeLabPanel(
-    onTap: onTap,
-    padding: const EdgeInsets.all(15),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Container(
-          width: 39,
-          height: 50,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: .12),
-            borderRadius: BorderRadius.circular(14),
+  Widget build(BuildContext context) => MergeSemantics(
+    child: SafeLabPanel(
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          Container(
+            width: 37,
+            height: 37,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: .15),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(Icons.circle, color: color, size: 11),
           ),
-          child: Icon(icon, color: color, size: 22),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                title.toUpperCase(),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: mutedColor(context),
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title.toUpperCase(),
+                  semanticsLabel: title,
+                  style: TextStyle(
+                    color: mutedColor(context),
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                value,
-                maxLines: 1,
-                style: const TextStyle(
-                  fontSize: 27,
-                  fontWeight: FontWeight.w800,
+                const SizedBox(height: 3),
+                Text(
+                  value,
+                  style: const TextStyle(
+                    fontSize: 27,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                subtitle,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 12, color: mutedColor(context)),
-              ),
-            ],
+                const SizedBox(height: 3),
+                Text(
+                  subtitle,
+                  style: TextStyle(fontSize: 12, color: mutedColor(context)),
+                ),
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     ),
   );
 }
 
-class MetricGrid extends StatelessWidget {
-  const MetricGrid({super.key, required this.children});
+/// Metrics side by side, with the height of the tallest one.
+class MetricRow extends StatelessWidget {
+  const MetricRow({super.key, required this.children});
   final List<Widget> children;
+
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, size) {
-      final narrow = size.maxWidth < 350;
-      return GridView.count(
-        crossAxisCount: 2,
-        mainAxisSpacing: 12,
-        crossAxisSpacing: 12,
-        childAspectRatio: narrow ? .99 : 1.20,
-        physics: const NeverScrollableScrollPhysics(),
-        shrinkWrap: true,
-        children: children,
-      );
-    },
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [for (final child in children) Expanded(child: child)],
+      ),
+    ),
   );
 }
 
@@ -268,7 +249,9 @@ class RecordCard extends StatelessWidget {
   });
   final String title;
   final String subtitle;
-  final String? status;
+
+  /// Usually a [StatusPill].
+  final Widget? status;
   final IconData icon;
   final VoidCallback? onTap;
 
@@ -278,41 +261,54 @@ class RecordCard extends StatelessWidget {
     child: SafeLabPanel(
       onTap: onTap,
       padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 17),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 17.5,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                if (subtitle.isNotEmpty) ...[
-                  const SizedBox(height: 5),
+      // The trailing column never takes more than this, so that large text
+      // wraps instead of overflowing.
+      child: LayoutBuilder(
+        builder: (context, constraints) => Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Text(
-                    subtitle,
-                    maxLines: 3,
+                    title,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      color: mutedColor(context),
-                      height: 1.4,
+                    style: const TextStyle(
+                      fontSize: 17.5,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
+                  if (subtitle.isNotEmpty) ...[
+                    const SizedBox(height: 5),
+                    Text(
+                      subtitle,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        color: mutedColor(context),
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-          const SizedBox(width: 8),
-          if (status != null) StatusPill(status!),
-          if (onTap != null) Icon(icon, color: accentColor(context), size: 24),
-        ],
+            const SizedBox(width: 8),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: constraints.maxWidth * .45),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  if (status != null) status!,
+                  if (onTap != null)
+                    Icon(icon, color: accentColor(context), size: 24),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     ),
   );
@@ -372,5 +368,3 @@ class ScreenBody extends StatelessWidget {
     children: children,
   );
 }
-
-String firstLetter(String text) => text.isEmpty ? '?' : text[0].toUpperCase();

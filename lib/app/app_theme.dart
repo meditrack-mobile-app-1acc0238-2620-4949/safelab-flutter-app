@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../shared/presentation/status_labels.dart';
+
 /// Colors of the Android app (`ui/theme/Color.kt`), plus the few variants
 /// needed for readable text.
 abstract final class SafeLabPalette {
@@ -9,6 +11,24 @@ abstract final class SafeLabPalette {
   static const success = Color(0xFF10B981);
   static const danger = Color(0xFFEF4444);
   static const amber = Color(0xFFF59E0B);
+  static const cyan = Color(0xFF0891B2);
+
+  /// Backgrounds of the status labels.
+  static const statusGood = Color(0xFF0D9B72);
+  static const statusCaution = Color(0xFFE69A19);
+  static const statusCritical = Color(0xFFE44848);
+  static const statusNeutral = Color(0xFF64748B);
+
+  /// Text of the status labels. Android writes it in the background color,
+  /// which does not reach the minimum contrast.
+  static const lightStatusGood = Color(0xFF046C4E);
+  static const lightStatusCaution = Color(0xFF8A4B08);
+  static const lightStatusCritical = Color(0xFFA91B1B);
+  static const lightStatusNeutral = Color(0xFF475569);
+  static const darkStatusGood = Color(0xFF34D399);
+  static const darkStatusCaution = Color(0xFFFBBF24);
+  static const darkStatusCritical = Color(0xFFFCA5A5);
+  static const darkStatusNeutral = Color(0xFFB6C5DA);
 
   /// Selected navigation icon and language badge.
   static const indigo = Color(0xFF4338CA);
@@ -175,6 +195,32 @@ Color mutedColor(BuildContext context) =>
 /// Brand color for text and icons placed on a surface.
 Color accentColor(BuildContext context) =>
     _isDark(context) ? SafeLabPalette.darkAccent : SafeLabPalette.primary;
+
+Color statusTint(StatusTone tone) => switch (tone) {
+  StatusTone.good => SafeLabPalette.statusGood,
+  StatusTone.caution => SafeLabPalette.statusCaution,
+  StatusTone.critical => SafeLabPalette.statusCritical,
+  StatusTone.neutral => SafeLabPalette.statusNeutral,
+};
+
+Color statusTextColor(BuildContext context, StatusTone tone) =>
+    statusTextColorFor(tone, dark: _isDark(context));
+
+Color statusTextColorFor(
+  StatusTone tone, {
+  required bool dark,
+}) => switch (tone) {
+  StatusTone.good =>
+    dark ? SafeLabPalette.darkStatusGood : SafeLabPalette.lightStatusGood,
+  StatusTone.caution =>
+    dark ? SafeLabPalette.darkStatusCaution : SafeLabPalette.lightStatusCaution,
+  StatusTone.critical =>
+    dark
+        ? SafeLabPalette.darkStatusCritical
+        : SafeLabPalette.lightStatusCritical,
+  StatusTone.neutral =>
+    dark ? SafeLabPalette.darkStatusNeutral : SafeLabPalette.lightStatusNeutral,
+};
 
 LinearGradient safeLabGradient(BuildContext context) => LinearGradient(
   begin: Alignment.topLeft,

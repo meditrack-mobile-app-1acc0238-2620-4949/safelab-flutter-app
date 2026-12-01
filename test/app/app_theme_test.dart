@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safelab_flutter_app/app/app_theme.dart';
+import 'package:safelab_flutter_app/shared/presentation/status_labels.dart';
 
 /// Contrast ratio defined by WCAG 2.
 double _contrast(Color first, Color second) {
@@ -42,6 +43,27 @@ void main() {
         greaterThanOrEqualTo(4.5),
       );
     });
+  }
+
+  for (final dark in [false, true]) {
+    test(
+      'status labels are readable in the ${dark ? 'dark' : 'light'} theme',
+      () {
+        final surface = safeLabTheme(dark).colorScheme.surface;
+        for (final tone in StatusTone.values) {
+          // The label sits on its tint, painted over the panel.
+          final background = Color.alphaBlend(
+            statusTint(tone).withValues(alpha: .14),
+            surface,
+          );
+          expect(
+            _contrast(statusTextColorFor(tone, dark: dark), background),
+            greaterThanOrEqualTo(4.5),
+            reason: tone.name,
+          );
+        }
+      },
+    );
   }
 
   test('toolbar badges and the selected tab are readable', () {
