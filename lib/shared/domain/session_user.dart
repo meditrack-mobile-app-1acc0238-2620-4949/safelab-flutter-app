@@ -9,6 +9,11 @@ abstract final class Permissions {
   static const actuationView = 'actuation.view';
   static const reportsView = 'reports.view';
   static const auditView = 'audit.view';
+  static const alertsAcknowledge = 'alerts.acknowledge';
+  static const incidentsCreate = 'incidents.create';
+  static const incidentsResolve = 'incidents.resolve';
+  static const complianceManage = 'compliance.manage';
+  static const actuationExecute = 'actuation.execute';
 }
 
 /// The signed-in person, as described by the server.
