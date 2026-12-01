@@ -20,12 +20,32 @@ enum RecordCollection {
 
 /// What the signed-in user may see, as the server sent it the last time.
 class Workspace {
-  const Workspace({required this.user, this.records = const {}});
+  const Workspace({
+    required this.user,
+    this.records = const {},
+    this.offlineSince,
+  });
 
   final SessionUser user;
 
   /// The server only includes what the user is allowed to read.
   final Map<RecordCollection, List<DataRecord>> records;
+
+  /// When the data was saved on the device, if it comes from that copy because
+  /// the server cannot be reached. Nothing can be changed then.
+  final DateTime? offlineSince;
+
+  bool get isOffline => offlineSince != null;
+
+  /// This workspace with [records] replaced by the copy saved at [since].
+  Workspace offline({
+    required DateTime since,
+    required Map<RecordCollection, List<DataRecord>> records,
+  }) => Workspace(
+    user: user,
+    records: {...this.records, ...records},
+    offlineSince: since,
+  );
 
   List<DataRecord> of(RecordCollection collection) =>
       records[collection] ?? const [];

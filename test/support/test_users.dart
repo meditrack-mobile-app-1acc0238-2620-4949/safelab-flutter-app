@@ -8,39 +8,45 @@ const _everyRole = {
   'incidents.create',
 };
 
+const _coordinator = {
+  ..._everyRole,
+  'maintenance.view',
+  'alerts.acknowledge',
+  'incidents.resolve',
+  'compliance.view',
+  'reports.view',
+};
+
 /// Default permissions of each organization role, as in the API catalog.
 const defaultPermissions = <String, Set<String>>{
   'organizationAdmin': {
-    ..._everyRole,
-    'maintenance.view',
-    'compliance.view',
+    ..._coordinator,
+    'users.view',
+    'users.invite',
+    'users.permissions.manage',
+    'assets.manage',
+    'maintenance.manage',
+    'compliance.manage',
     'actuation.view',
-    'reports.view',
+    'reports.export',
     'audit.view',
   },
-  'bioclinicalCoordinator': {
-    ..._everyRole,
-    'maintenance.view',
-    'compliance.view',
-    'reports.view',
-  },
-  'pharmaOperationsCoordinator': {
-    ..._everyRole,
-    'maintenance.view',
-    'compliance.view',
-    'reports.view',
-    'assets.manage',
-  },
+  'bioclinicalCoordinator': _coordinator,
+  'pharmaOperationsCoordinator': {..._coordinator, 'assets.manage'},
   'labTechnician': _everyRole,
   'pharmaTechnician': _everyRole,
   'complianceOfficer': {
-    ..._everyRole,
-    'maintenance.view',
-    'compliance.view',
-    'reports.view',
+    ..._coordinator,
+    'compliance.manage',
+    'reports.export',
     'audit.view',
   },
-  'maintenanceOperator': {..._everyRole, 'maintenance.view', 'actuation.view'},
+  'maintenanceOperator': {
+    ..._everyRole,
+    'maintenance.view',
+    'maintenance.manage',
+    'actuation.view',
+  },
 };
 
 /// An invented person with the default permissions of [role].

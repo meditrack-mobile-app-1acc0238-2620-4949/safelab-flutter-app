@@ -18,4 +18,20 @@ class DataRecord {
   String text(String key) => '${fields[key] ?? ''}';
 
   String get status => text('status');
+
+  /// This record without [privateFields], also inside nested values.
+  DataRecord withoutPrivateFields() => DataRecord({
+    for (final MapEntry(:key, :value) in fields.entries)
+      if (!privateFields.contains(key)) key: stripPrivateFields(value),
+  });
 }
+
+/// [value] without any of the [privateFields] at any depth.
+Object? stripPrivateFields(Object? value) => switch (value) {
+  Map() => <String, Object?>{
+    for (final MapEntry(:key, :value) in value.entries)
+      if (!privateFields.contains(key)) '$key': stripPrivateFields(value),
+  },
+  List() => value.map(stripPrivateFields).toList(),
+  _ => value,
+};

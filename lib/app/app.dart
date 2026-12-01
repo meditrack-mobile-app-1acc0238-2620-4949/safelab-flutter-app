@@ -4,23 +4,27 @@ import 'package:flutter/material.dart';
 
 import '../identity_access/application/session_service.dart';
 import '../identity_access/presentation/login_screen.dart';
+import '../shared/application/offline_data.dart';
 import '../shared/application/preferences_store.dart';
+import '../shared/domain/workspace.dart';
 import 'app_localizations.dart';
 import 'app_state.dart';
 import 'app_theme.dart';
 import 'safelab_shell.dart';
+import 'services.dart';
 
-/// Builds the session, giving it the language to ask the server for.
-typedef CreateSession = SessionService Function(String Function() languageTag);
+/// Builds the services, giving them the language to ask the server for.
+typedef CreateServices =
+    SafeLabServices Function(String Function() languageTag);
 
 class SafeLabApp extends StatefulWidget {
   const SafeLabApp({
     super.key,
-    required this.createSession,
+    required this.createServices,
     required this.preferencesStore,
     this.preferences = const AppPreferences(),
   });
-  final CreateSession createSession;
+  final CreateServices createServices;
   final PreferencesStore preferencesStore;
 
   /// Preferences stored on a previous run.
@@ -34,14 +38,23 @@ class SafeLabApp extends StatefulWidget {
 /// for changes through callbacks; `setState` then rebuilds the app.
 class _SafeLabAppState extends State<SafeLabApp> {
   late SafeLabState _state;
-  late final SessionService _session;
+  late final SafeLabServices _services;
+  late final OfflineData _offline;
 
   @override
   void initState() {
     super.initState();
     _state = SafeLabState(preferences: widget.preferences);
-    _session = widget.createSession(() => _state.languageTag);
+    _services = widget.createServices(() => _state.languageTag);
+    _offline = OfflineData(
+      _services.offlineCache,
+      onError: (error) => debugPrint('The offline copy failed: $error'),
+    );
+    // A copy left by an earlier run belongs to a session that no longer exists.
+    unawaited(_offline.forget());
   }
+
+  SessionService get _session => _services.session;
 
   void _toggleTheme() => _changePreferences(_state.withThemeToggled());
 
@@ -61,28 +74,73 @@ class _SafeLabAppState extends State<SafeLabApp> {
   Future<void> _signIn(String identifier, String password) async {
     final workspace = await _session.signIn(identifier, password);
     if (workspace == null || !mounted) return;
+    _show(workspace);
+  }
+
+  /// Shows data just received from the server and keeps a copy of it.
+  void _show(Workspace workspace) {
     setState(() => _state = _state.signedInWith(workspace));
+    unawaited(_offline.remember(workspace));
+  }
+
+  /// Leaves the signed-in screens and removes the copy on the device.
+  void _leave([SessionExpired? reason]) {
+    unawaited(_offline.forget());
+    setState(() => _state = _state.signedOut(reason: reason));
   }
 
   /// Brings the latest data and permissions, or closes a session the server no
   /// longer accepts. Failures are thrown to the shell, which offers to retry.
   Future<void> _refresh() async {
-    final result = await _session.refresh();
+    final SessionRefresh result;
+    try {
+      result = await _session.refresh();
+    } on Exception catch (error) {
+      if (isConnectionFailure(error)) await _showOfflineCopy();
+      rethrow;
+    }
     if (!mounted) return;
     switch (result) {
       case SessionRefreshed(:final workspace):
-        setState(() => _state = _state.signedInWith(workspace));
+        _show(workspace);
       case SessionExpired():
-        setState(() => _state = _state.signedOut(reason: result));
+        _leave(result);
       case SessionRefreshDiscarded():
         break;
+    }
+  }
+
+  Future<void> _showOfflineCopy() async {
+    final current = _state.workspace;
+    if (current == null) return;
+    final copy = await _offline.recall(current);
+    // The session may have ended while the copy was being read.
+    if (copy == null || !mounted || !identical(_state.workspace, current)) {
+      return;
+    }
+    setState(() => _state = _state.signedInWith(copy));
+  }
+
+  /// Sends a change and returns whether the server saved it. Other failures are
+  /// thrown to the shell, which explains them.
+  Future<bool> _change(Future<void> Function() send) async {
+    final outcome = await _session.perform(send);
+    if (!mounted) return false;
+    switch (outcome) {
+      case ChangeSaved():
+        return true;
+      case ChangeEndedSession(:final expiry):
+        _leave(expiry);
+        return false;
+      case ChangeDiscarded():
+        return false;
     }
   }
 
   /// Leaves the app at once; the token is revoked in the background.
   void _signOut() {
     unawaited(_session.signOut());
-    setState(() => _state = _state.signedOut());
+    _leave();
   }
 
   @override
@@ -123,7 +181,9 @@ class _SafeLabAppState extends State<SafeLabApp> {
           : SafeLabShell(
               state: _state,
               workspace: workspace,
+              services: _services,
               onRefresh: _refresh,
+              onChange: _change,
               onToggleTheme: _toggleTheme,
               onToggleLanguage: _toggleLanguage,
               onSignOut: _signOut,

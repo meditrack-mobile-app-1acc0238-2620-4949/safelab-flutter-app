@@ -201,4 +201,75 @@ void main() {
       expect(gateway.calls, isEmpty);
     });
   });
+
+  group('changes', () {
+    setUp(() => session.signIn('ana', 'password'));
+
+    test('are sent once and keep the session', () async {
+      var sent = 0;
+
+      final outcome = await session.perform(() async => sent++);
+
+      expect(outcome, isA<ChangeSaved>());
+      expect(sent, 1);
+      expect(session.accessToken, 'token-1');
+    });
+
+    for (final failure in [
+      _http(401, 'INVALID_TOKEN'),
+      _http(403, 'ACCOUNT_NOT_ACTIVE'),
+    ]) {
+      test('close the session on ${failure.code}', () async {
+        final outcome = await session.perform(() async => throw failure);
+
+        expect(
+          outcome,
+          isA<ChangeEndedSession>().having(
+            (e) => e.expiry.reason,
+            'reason',
+            failure,
+          ),
+        );
+        expect(session.accessToken, isNull);
+      });
+    }
+
+    for (final failure in <Exception>[
+      _http(403, 'ACCESS_DENIED'),
+      _http(409, 'INCIDENT_NOT_RESOLVED'),
+      const ApiNetworkException(NetworkProblem.timeout),
+    ]) {
+      test('keep the session after $failure', () async {
+        var sent = 0;
+
+        await expectLater(
+          session.perform(() async {
+            sent++;
+            throw failure;
+          }),
+          throwsA(same(failure)),
+        );
+        expect(sent, 1);
+        expect(session.accessToken, 'token-1');
+      });
+    }
+
+    test('of an earlier session are ignored', () async {
+      final answer = Completer<void>();
+      final pending = session.perform(() => answer.future);
+
+      await session.signOut();
+      answer.complete();
+
+      expect(await pending, isA<ChangeDiscarded>());
+    });
+
+    test('are not sent without a session', () async {
+      await session.signOut();
+      var sent = 0;
+
+      expect(await session.perform(() async => sent++), isA<ChangeDiscarded>());
+      expect(sent, 0);
+    });
+  });
 }

@@ -153,4 +153,53 @@ void main() {
     expect(loads.count, 1);
     expect(changes, before);
   });
+
+  group('after a write', () {
+    testWidgets('does not take the load on its way as confirmation', (
+      tester,
+    ) async {
+      start();
+      sync.refresh();
+      bool? confirmed;
+      sync.refreshAfterWrite().then((value) => confirmed = value);
+
+      loads.succeed();
+      await tester.pump();
+      expect(loads.count, 2, reason: 'a newer load follows');
+      expect(confirmed, isNull);
+
+      loads.succeed();
+      await tester.pump();
+      expect(confirmed, isTrue);
+      sync.dispose();
+    });
+
+    testWidgets('says when the data could not be loaded', (tester) async {
+      start();
+      bool? confirmed;
+      sync.refreshAfterWrite().then((value) => confirmed = value);
+
+      loads.fail();
+      await tester.pump();
+
+      expect(confirmed, isFalse);
+      sync.dispose();
+    });
+
+    testWidgets('loads even if the app went to the background', (tester) async {
+      start();
+      sync.pause();
+      bool? confirmed;
+      sync.refreshAfterWrite().then((value) => confirmed = value);
+
+      expect(loads.count, 1);
+      loads.succeed();
+      await tester.pump();
+      expect(confirmed, isTrue);
+
+      // Nothing else is requested until the app returns.
+      await tester.pump(_tick * 2);
+      expect(loads.count, 1);
+    });
+  });
 }

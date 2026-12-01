@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 
+import 'alerts_incidents/infrastructure/alerts_api.dart';
 import 'app/app.dart';
+import 'app/services.dart';
+import 'environmental_compliance/infrastructure/compliance_api.dart';
 import 'identity_access/application/session_service.dart';
 import 'identity_access/infrastructure/identity_api.dart';
+import 'remote_actuation/infrastructure/remote_api.dart';
 import 'shared/application/preferences_store.dart';
+import 'shared/infrastructure/database/sqflite_offline_cache.dart';
 import 'shared/infrastructure/database/sqflite_preferences_store.dart';
 import 'shared/infrastructure/http/safelab_api_client.dart';
 
@@ -14,20 +19,27 @@ Future<void> main() async {
   final preferences = await loadPreferencesOrDefault(preferencesStore);
   runApp(
     SafeLabApp(
-      createSession: _createSession,
+      createServices: _createServices,
       preferencesStore: preferencesStore,
       preferences: preferences,
     ),
   );
 }
 
-/// Builds the session over the SafeLab API. The client reads the token from the
+/// Builds the services over the SafeLab API. The client reads the token from the
 /// session on each request, so it is kept in one place, in memory.
-SessionService _createSession(String Function() languageTag) {
+SafeLabServices _createServices(String Function() languageTag) {
   late final SessionService session;
   final client = SafeLabApiClient(
     accessToken: () => session.accessToken,
     languageTag: languageTag,
   );
-  return session = SessionService(IdentityApi(client));
+  session = SessionService(IdentityApi(client));
+  return SafeLabServices(
+    session: session,
+    offlineCache: SqfliteOfflineCache(),
+    alerts: AlertsApi(client),
+    compliance: ComplianceApi(client),
+    remote: RemoteApi(client),
+  );
 }

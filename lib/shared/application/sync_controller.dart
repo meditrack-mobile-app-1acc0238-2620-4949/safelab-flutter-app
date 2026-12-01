@@ -58,9 +58,29 @@ class SyncController {
       _showsProgress = true;
       _onChanged();
     }
-    // `whenComplete` runs later even if the load ends at once.
-    return _running ??= _run().whenComplete(_finish);
+    return _running ??= _start();
   }
+
+  /// Loads data that reflects a change just saved, and returns whether it could.
+  ///
+  /// A load already on its way started before the change, so it proves nothing:
+  /// it is waited for and a new one follows, even if the app left the
+  /// foreground meanwhile.
+  Future<bool> refreshAfterWrite() async {
+    final earlier = _running;
+    if (earlier != null) await earlier;
+    if (_disposed) return false;
+    if (!_showsProgress) {
+      _showsProgress = true;
+      _onChanged();
+    }
+    // Any load running now started after the change.
+    await (_running ??= _start());
+    return !_disposed && _error == null;
+  }
+
+  // `whenComplete` runs later even if the load ends at once.
+  Future<void> _start() => _run().whenComplete(_finish);
 
   void dispose() {
     _disposed = true;

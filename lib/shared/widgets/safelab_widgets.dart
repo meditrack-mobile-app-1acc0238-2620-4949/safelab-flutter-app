@@ -245,6 +245,8 @@ class RecordCard extends StatelessWidget {
     this.subtitle = '',
     this.status,
     this.icon = Icons.chevron_right_rounded,
+    this.showChevron = true,
+    this.actions,
     this.onTap,
   });
   final String title;
@@ -253,6 +255,12 @@ class RecordCard extends StatelessWidget {
   /// Usually a [StatusPill].
   final Widget? status;
   final IconData icon;
+
+  /// Whether a card that can be tapped shows the [icon].
+  final bool showChevron;
+
+  /// Menu of changes, shown in place of the [icon].
+  final Widget? actions;
   final VoidCallback? onTap;
 
   @override
@@ -302,7 +310,9 @@ class RecordCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   if (status != null) status!,
-                  if (onTap != null)
+                  if (actions != null)
+                    actions!
+                  else if (onTap != null && showChevron)
                     Icon(icon, color: accentColor(context), size: 24),
                 ],
               ),

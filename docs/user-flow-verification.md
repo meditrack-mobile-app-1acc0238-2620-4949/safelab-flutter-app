@@ -7,18 +7,19 @@ columna de estado indica qué se ha comprobado en la app Flutter.
 
 ## Estado por flujo
 
-UF-01 y la lectura de datos (UF-05 y UF-06) están conectados a la API. Lo probado
-en emulador se detalla más abajo; el resto solo lo cubren las pruebas automáticas
-con datos simulados. Las acciones de los demás flujos están pendientes.
+UF-01, la lectura de datos (UF-05 y UF-06) y las acciones de UF-02 y UF-03 están
+conectados a la API. Lo probado en emulador se detalla más abajo; el resto solo lo
+cubren las pruebas automáticas con datos simulados. UF-04 y UF-07 están
+pendientes.
 
 | Flujo | Código Android frente al informe | Estado en Flutter |
 |---|---|---|
 | UF-01 Inicio de sesión | Admite correo **o usuario**; el informe menciona solo correo. Los errores de red se muestran traducidos; la captura muestra el error técnico. | Implementado. Probado en emulador de Android contra la API con dos roles (ver abajo); falta probarlo en un celular físico. |
-| UF-02 Atender alerta | Las acciones dependen del permiso y del estado. Las capturas muestran un botón "Refresh data" que no existe. | Pendiente. |
-| UF-03 Incidente | Investigar y resolver requieren `incidents.resolve`. Mismo botón en las capturas. | Pendiente. |
+| UF-02 Atender alerta | Las acciones dependen del permiso y del estado. Las capturas muestran un botón "Refresh data" que no existe. | Implementado. Sin probar contra la API. |
+| UF-03 Incidente | Investigar y resolver requieren `incidents.resolve`. Mismo botón en las capturas. | Implementado. Sin probar contra la API. |
 | UF-04 Límites de sensor | "Configure / reading" valida el rango; una lectura de texto debe borrarse o reemplazarse por un número. Los límites son por sensor, no por equipo (US25). Mismo botón en las capturas. | Pendiente. |
 | UF-05 Monitoreo | No hay botón de actualización: se actualiza al navegar, al volver a la app y cada 15 s; ante un fallo permite reintentar desde el aviso. El texto y las capturas presentan "Refresh data". | Implementado. En emulador, conteos, lista y detalle coincidieron con Android y la app se actualizó al volver a ella; el resto falta probarlo contra la API. |
-| UF-06 Buscar equipo | Coincide la búsqueda y "No matching records". Las capturas muestran además "Refresh data", que no existe, y "Export CSV", "Actions" y "Record maintenance"; las dos últimas modifican datos. | Búsqueda, detalle y exportación a CSV implementados. En emulador, el total de resultados coincidió con Android; la exportación se detalla abajo y el resto falta probarlo contra la API. Acciones y registro pendientes. |
+| UF-06 Buscar equipo | Coincide la búsqueda y "No matching records". Las capturas muestran además "Refresh data", que no existe, y "Export CSV", "Actions" y "Record maintenance"; las dos últimas modifican datos. | Búsqueda, detalle y exportación a CSV implementados. En emulador, el total de resultados coincidió con Android; la exportación se detalla abajo y el resto falta probarlo contra la API. Acciones sobre equipos y registro pendientes. |
 | UF-07 Registrar equipo | El alta está en Más › Sedes y activos, no en Equipos. "Description or notes" se guarda como ubicación. El mensaje de validación permanece hasta el siguiente guardado. | Pendiente. |
 
 ## UF-01 paso a paso
@@ -37,6 +38,30 @@ responde HTTP 400) y administrador de plataforma, que no llega al panel de un
 laboratorio. En Flutter ese administrador ve por ahora un aviso, con acceso a su
 perfil y a cerrar sesión.
 
+## UF-02 paso a paso
+
+| Paso del informe | En Flutter |
+|---|---|
+| Abrir "Alerts" y filtrar las activas | Lista de alertas con filtro de estado "Active". |
+| Abrir el detalle | Diálogo con sus campos. |
+| Desplegar "Actions" | "Acknowledge", "Resolve alert" y "Escalate", según permisos y estado. |
+| Camino correcto: reconocer la alerta | Se envía una vez, se piden los datos de nuevo y la lista muestra "Acknowledged". |
+| Técnico sin permiso para reconocer: solo escalar | El menú ofrece únicamente "Escalate". La API crea un incidente y la alerta pasa a "Escalated". |
+
+Como en Android, quien puede reconocer tiene además el atajo "Acknowledge alerts"
+bajo las listas de Alertas.
+
+## UF-03 paso a paso
+
+| Paso del informe | En Flutter |
+|---|---|
+| Abrir "Incidents" y el detalle de un incidente | Botón "Incidents" de la pestaña Alerts y diálogo de detalle. |
+| Elegir "Investigate" en "Actions" | Se envía una vez, se piden los datos de nuevo y se muestra "Investigating". |
+| Técnico: solo consulta | Sin menú de acciones; la fila solo abre el detalle. |
+
+"Close incident" aparece cuando el incidente está resuelto; la API rechaza cerrar
+uno sin resolver.
+
 ## UF-05 paso a paso
 
 | Paso del informe | En Flutter |
@@ -46,7 +71,7 @@ perfil y a cerrar sesión.
 | Abrir el detalle de un sensor | Diálogo con sus campos, que se actualiza mientras está abierto. |
 | Sensor conectado y en rango: "Normal" | Etiqueta "Normal". |
 | Error de red: se conservan los datos y se puede reintentar | Aviso "Sync failed — retry" con el motivo. El informe muestra el error técnico. |
-| Sensor desconectado o fuera de rango | Etiquetas "Disconnected" y "Out-of-range", en gris como en Android. Las acciones de UF-02 están pendientes. |
+| Sensor desconectado o fuera de rango | Etiquetas "Disconnected" y "Out-of-range", en gris como en Android. La atención de alertas es UF-02. |
 
 ## UF-06 paso a paso
 
@@ -102,6 +127,11 @@ búsqueda y al filtro y con el apóstrofo ante posibles fórmulas. **El CSV no s
 pegado en ninguna hoja de cálculo.** La lectura de datos y la exportación no se han
 probado con otros roles. Tampoco se ha probado en un celular físico.
 
+Ninguna acción (alertas, incidentes, reglas y comandos remotos) se ha enviado a la
+API: las pruebas automáticas comprueban las rutas y los datos con un cliente
+simulado. La copia sin conexión tampoco se ha probado en un dispositivo; SQLite no
+se ejecuta en las pruebas automáticas, que usan una copia en memoria.
+
 ## Diferencias intencionales con Android
 
 | Tema | Android | Flutter | Motivo |
@@ -127,6 +157,13 @@ probado con otros roles. Tampoco se ha probado en un celular físico.
 | Campos excluidos del CSV | contraseña y token | también `resourceIds` y `facilityIds`, y los privados dentro de objetos anidados | exportar solo lo que se puede ver |
 | Textos del CSV que parecen fórmulas | se copian tal cual | se les antepone un apóstrofo, también tras espacios, caracteres de control o invisibles, y tras un tabulador o salto de línea; los números, incluidos los negativos, no cambian | evitar que una hoja de cálculo los ejecute |
 
+| Error de una acción | texto bajo la lista | aviso descartable bajo la barra superior, con el mensaje del servidor si rechaza la operación | no queda fuera de la vista |
+| Fallo de red al enviar una acción | mensaje de conexión | además, avisa que el cambio pudo guardarse | evitar repetirlo sin revisar |
+| Guardado sin poder actualizar la lista | muestra el error | "Guardado; no se pudo actualizar la lista" | repetir un alta duplicaría datos |
+| Acción rechazada | no actualiza los datos | los pide de nuevo | mostrar el estado actual |
+| Estados "escalated" y "completed-simulated" en español | como los escribe el servidor | "Escalado" y "Completado (simulado)" | un solo idioma |
+| Datos sin conexión | en el modo con API no guarda registros en el dispositivo | copia de solo lectura de sensores, equipos y alertas, con su fecha | consultar durante un corte |
+
 ## Portapapeles y cierre de sesión
 
 El CSV copiado **permanece en el portapapeles del dispositivo después de cerrar
@@ -136,7 +173,7 @@ o el sistema lo borre. La app no vacía el portapapeles.
 ## Pendiente
 
 - Probar contra la API lo indicado en "Sin probar contra la API".
-- Datos sin conexión, acciones, altas, edición y borrado.
+- Altas, edición y borrado.
 - Registro, edición del perfil, usuarios, suscripción y consola de plataforma.
 - Probar con cuentas reales los demás roles.
 - Probar los flujos en un dispositivo físico.

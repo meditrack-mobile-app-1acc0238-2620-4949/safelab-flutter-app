@@ -54,7 +54,7 @@ String _line(Iterable<String> values) =>
 /// are, like Android.
 String _text(Object? value) => switch (value) {
   String() => _asText(value),
-  Map() || List() => jsonEncode(_withoutPrivateFields(value)),
+  Map() || List() => jsonEncode(stripPrivateFields(value)),
   _ => '$value',
 };
 
@@ -75,12 +75,3 @@ String _asText(String value) {
       _formulaStart.hasMatch(value) || _startsWithControl.hasMatch(value);
   return unsafeStart && !marked.startsWith("'") ? "'$marked" : marked;
 }
-
-Object? _withoutPrivateFields(Object? value) => switch (value) {
-  Map() => {
-    for (final MapEntry(:key, :value) in value.entries)
-      if (!privateFields.contains(key)) key: _withoutPrivateFields(value),
-  },
-  List() => value.map(_withoutPrivateFields).toList(),
-  _ => value,
-};

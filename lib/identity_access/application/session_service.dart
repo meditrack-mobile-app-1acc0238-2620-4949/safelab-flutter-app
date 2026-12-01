@@ -34,6 +34,27 @@ final class SessionRefreshDiscarded extends SessionRefresh {
   const SessionRefreshDiscarded();
 }
 
+/// Outcome of [SessionService.perform].
+sealed class ChangeOutcome {
+  const ChangeOutcome();
+}
+
+final class ChangeSaved extends ChangeOutcome {
+  const ChangeSaved();
+}
+
+/// The server rejected the change because the session is over. It was closed.
+final class ChangeEndedSession extends ChangeOutcome {
+  const ChangeEndedSession(this.expiry);
+
+  final SessionExpired expiry;
+}
+
+/// There was no session, or it changed while the request was on its way.
+final class ChangeDiscarded extends ChangeOutcome {
+  const ChangeDiscarded();
+}
+
 /// Owns the session. The access token lives only in the memory of this object.
 ///
 /// Every sign-in and sign-out starts a new revision, so that an answer that
@@ -95,6 +116,28 @@ class SessionService {
       if (error is ApiHttpException && _endsSession(error)) {
         _close();
         return SessionExpired(error);
+      }
+      rethrow;
+    }
+  }
+
+  /// Sends a change in the name of the active session. It is never repeated.
+  ///
+  /// Closes the session if the server no longer accepts it. Other failures are
+  /// thrown and keep the session.
+  Future<ChangeOutcome> perform(Future<void> Function() change) async {
+    final revision = _revision;
+    if (_accessToken == null) return const ChangeDiscarded();
+    try {
+      await change();
+      return revision == _revision
+          ? const ChangeSaved()
+          : const ChangeDiscarded();
+    } on Exception catch (error) {
+      if (revision != _revision) return const ChangeDiscarded();
+      if (error is ApiHttpException && _endsSession(error)) {
+        _close();
+        return ChangeEndedSession(SessionExpired(error));
       }
       rethrow;
     }
