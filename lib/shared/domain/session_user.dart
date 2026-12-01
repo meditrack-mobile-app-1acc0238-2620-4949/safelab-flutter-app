@@ -14,6 +14,10 @@ abstract final class Permissions {
   static const incidentsResolve = 'incidents.resolve';
   static const complianceManage = 'compliance.manage';
   static const actuationExecute = 'actuation.execute';
+  static const assetsManage = 'assets.manage';
+  static const sensorsConfigure = 'sensors.configure';
+  static const maintenanceManage = 'maintenance.manage';
+  static const reportsExport = 'reports.export';
 }
 
 /// The signed-in person, as described by the server.
@@ -31,6 +35,8 @@ class SessionUser {
     this.jobTitle = '',
     this.organizationName = '',
     this.permissions = const {},
+    this.fullName = '',
+    this.facilityIds = const [],
   });
 
   final String id;
@@ -45,6 +51,12 @@ class SessionUser {
   final String jobTitle;
   final String organizationName;
 
+  /// Name as the server writes it, used where a record names a person.
+  final String fullName;
+
+  /// Facilities assigned to the person.
+  final List<String> facilityIds;
+
   /// Effective permissions computed by the server, which checks them again on
   /// every request.
   final Set<String> permissions;
@@ -52,6 +64,9 @@ class SessionUser {
   bool get isPlatformAdmin => role == 'platformAdmin';
   bool get isManager => role == 'organizationAdmin';
   bool can(String permission) => permissions.contains(permission);
+
+  /// The facility new records are registered in, or empty without one.
+  String get firstFacility => facilityIds.isEmpty ? '' : facilityIds.first;
 
   /// First name and surname, with the second ones abbreviated: "Ana M. Rojas T.".
   String get displayName =>

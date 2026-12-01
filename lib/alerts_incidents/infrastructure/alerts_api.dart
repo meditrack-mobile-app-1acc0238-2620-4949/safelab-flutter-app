@@ -1,6 +1,7 @@
 import '../../shared/application/api_client.dart';
 import '../application/alerts_gateway.dart';
 import '../domain/alert_actions.dart';
+import '../domain/new_incident.dart';
 
 /// [AlertsGateway] over the SafeLab API, with the notes the Android app sends.
 class AlertsApi implements AlertsGateway {
@@ -24,6 +25,20 @@ class AlertsApi implements AlertsGateway {
         'incidents/${Uri.encodeComponent(incidentId)}/${action.name}',
         'Changed from SafeLab Mobile: ${action.name}',
       );
+
+  @override
+  Future<void> createIncident(NewIncident incident) => _client.send(
+    ApiMethod.post,
+    '/alertsincidents/incidents',
+    body: {
+      'title': incident.title,
+      'description': incident.description,
+      'facilityId': incident.facilityId,
+      'severity': 'warning',
+      'status': 'open',
+      'code': 'INC-NEW',
+    },
+  );
 
   Future<void> _post(String path, String notes) => _client.send(
     ApiMethod.post,

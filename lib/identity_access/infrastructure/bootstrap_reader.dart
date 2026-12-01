@@ -26,9 +26,11 @@ Workspace readWorkspace(Map<String, dynamic> bootstrap) {
     city: user.text('city'),
     jobTitle: user.text('jobTitle'),
     organizationName: _organizationName(bootstrap, organizationId),
-    permissions: permissions is List
-        ? Set.unmodifiable(permissions.whereType<String>())
-        : const {},
+    fullName: user.has('fullName')
+        ? user.text('fullName')
+        : '${user.text('firstName')} ${user.text('lastName')}'.trim(),
+    facilityIds: _texts(current['facilityIds']),
+    permissions: Set.unmodifiable(_texts(permissions)),
   );
 
   // Like Android, only the records of the user's organization are shown, even
@@ -48,6 +50,9 @@ Workspace readWorkspace(Map<String, dynamic> bootstrap) {
     },
   );
 }
+
+List<String> _texts(Object? list) =>
+    list is List ? List.unmodifiable(list.whereType<String>()) : const [];
 
 Iterable<DataRecord> _records(Object? list) => list is List
     ? list.whereType<Map<String, dynamic>>().map(DataRecord.new)

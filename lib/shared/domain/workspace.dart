@@ -16,6 +16,7 @@ enum RecordCollection {
   complianceRules,
   complianceEvaluations,
   complianceViolations,
+  users,
 }
 
 /// What the signed-in user may see, as the server sent it the last time.
