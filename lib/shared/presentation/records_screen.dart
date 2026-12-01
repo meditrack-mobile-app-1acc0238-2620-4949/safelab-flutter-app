@@ -10,6 +10,7 @@ import '../domain/records_csv.dart';
 import '../domain/workspace.dart';
 import '../widgets/safelab_widgets.dart';
 import 'collection_view.dart';
+import 'record_action.dart';
 import 'record_list.dart';
 import 'status_labels.dart';
 
@@ -27,6 +28,9 @@ class RecordsScreen extends StatefulWidget {
     required this.views,
     required this.onOpenRecord,
     required this.onChangeList,
+    this.actionsFor,
+    this.onSubmit,
+    this.footer = const [],
   });
   final SafeLabState state;
   final Workspace workspace;
@@ -37,6 +41,16 @@ class RecordsScreen extends StatefulWidget {
 
   /// Called when another of the [views] is chosen.
   final VoidCallback onChangeList;
+
+  /// Changes offered on each record. `null` while nothing can be changed.
+  final List<RecordAction> Function(CollectionView view, DataRecord record)?
+  actionsFor;
+
+  /// `null` while another change is being sent.
+  final SubmitChange? onSubmit;
+
+  /// Panels below the list.
+  final List<Widget> footer;
 
   @override
   State<RecordsScreen> createState() => _RecordsScreenState();
@@ -92,6 +106,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
   Widget build(BuildContext context) {
     final state = widget.state;
     final view = widget.views[_selected];
+    final actionsFor = widget.actionsFor;
     final title = state.t(view.titleEn, view.titleEs);
     final all = widget.workspace.of(view.collection);
     final statuses = <String>{
@@ -154,6 +169,10 @@ class _RecordsScreenState extends State<RecordsScreen> {
           view: view,
           records: matches,
           onOpenRecord: (record) => widget.onOpenRecord(view, record),
+          actionsFor: actionsFor == null
+              ? null
+              : (record) => actionsFor(view, record),
+          onSubmit: widget.onSubmit,
         ),
         const SizedBox(height: 8),
         Align(
@@ -164,6 +183,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
             child: Text(state.t('Export CSV', 'Exportar CSV')),
           ),
         ),
+        ...widget.footer,
       ],
     );
   }

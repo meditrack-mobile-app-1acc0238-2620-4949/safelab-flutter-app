@@ -38,3 +38,12 @@ String describeError(Object error, Translate t) => switch (error) {
     'No se pudo completar la operación. Vuelve a intentarlo.',
   ),
 };
+
+/// Text shown when a change is rejected. For the answers that explain a business
+/// rule, the server's own message, which comes in the language of the request.
+String describeChangeError(Object error, Translate t) => switch (error) {
+  ApiHttpException(status: 400 || 404 || 409 || 422, :final message)
+      when message.trim().isNotEmpty =>
+    message,
+  _ => describeError(error, t),
+};

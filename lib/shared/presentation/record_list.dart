@@ -5,6 +5,8 @@ import '../../app/app_theme.dart';
 import '../domain/data_record.dart';
 import '../widgets/safelab_widgets.dart';
 import 'collection_view.dart';
+import 'record_action.dart';
+import 'record_actions_menu.dart';
 
 /// Count and rows of a list of records.
 class RecordRows extends StatelessWidget {
@@ -15,6 +17,8 @@ class RecordRows extends StatelessWidget {
     required this.records,
     required this.onOpenRecord,
     this.limit,
+    this.actionsFor,
+    this.onSubmit,
   });
   final SafeLabState state;
   final CollectionView view;
@@ -23,6 +27,12 @@ class RecordRows extends StatelessWidget {
   final List<DataRecord> records;
   final ValueChanged<DataRecord> onOpenRecord;
   final int? limit;
+
+  /// Changes offered on each record. `null` for read-only lists.
+  final List<RecordAction> Function(DataRecord record)? actionsFor;
+
+  /// `null` while another change is being sent.
+  final SubmitChange? onSubmit;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -40,6 +50,7 @@ class RecordRows extends StatelessWidget {
           title: view.title(record),
           subtitle: view.subtitle(record),
           status: _pill(record),
+          actions: _menu(record),
           onTap: () => onOpenRecord(record),
         ),
       if (records.isEmpty)
@@ -49,6 +60,18 @@ class RecordRows extends StatelessWidget {
         ),
     ],
   );
+
+  Widget? _menu(DataRecord record) {
+    final actions = actionsFor?.call(record) ?? const [];
+    return actions.isEmpty
+        ? null
+        : RecordActionsMenu(
+            recordTitle: view.title(record),
+            actions: actions,
+            t: state.t,
+            onSubmit: onSubmit,
+          );
+  }
 
   /// The status of the record or, without one, its connection.
   Widget? _pill(DataRecord record) {

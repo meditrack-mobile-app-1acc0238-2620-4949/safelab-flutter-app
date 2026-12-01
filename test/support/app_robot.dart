@@ -1,17 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safelab_flutter_app/app/app.dart';
-import 'package:safelab_flutter_app/identity_access/application/session_service.dart';
 import 'package:safelab_flutter_app/shared/application/preferences_store.dart';
 
+import 'fake_api_client.dart';
 import 'fake_identity_gateway.dart';
+import 'fake_offline_cache.dart';
 import 'fake_preferences_store.dart';
+import 'fake_services.dart';
 
 /// Starts the app as a new run, with what [preferences] has saved.
 Future<void> launchApp(
   WidgetTester tester, {
   FakeIdentityGateway? gateway,
   PreferencesStore? preferences,
+  FakeApiClient? api,
+  FakeOfflineCache? cache,
 }) async {
   // A very tall screen, so the screens of the app fit without scrolling.
   tester.view
@@ -24,7 +28,8 @@ Future<void> launchApp(
     SafeLabApp(
       // A new key discards the state of a previous run.
       key: UniqueKey(),
-      createSession: (_) => SessionService(gateway ?? FakeIdentityGateway()),
+      createServices: (_) =>
+          fakeServices(gateway: gateway, api: api, cache: cache),
       preferencesStore: store,
       preferences: saved,
     ),

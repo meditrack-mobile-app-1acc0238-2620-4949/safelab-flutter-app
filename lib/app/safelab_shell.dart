@@ -1,11 +1,19 @@
 import 'package:flutter/material.dart';
 
+import '../alerts_incidents/domain/alert_actions.dart';
+import '../alerts_incidents/presentation/acknowledge_panel.dart';
+import '../alerts_incidents/presentation/alert_views.dart';
 import '../dashboard_insights/presentation/dashboard_screen.dart';
+import '../remote_actuation/domain/remote_command.dart';
+import '../remote_actuation/presentation/remote_command_dialog.dart';
+import '../remote_actuation/presentation/remote_command_panel.dart';
+import '../remote_actuation/presentation/remote_views.dart';
 import '../shared/application/sync_controller.dart';
 import '../shared/domain/data_record.dart';
 import '../shared/domain/session_user.dart';
 import '../shared/domain/workspace.dart';
 import '../shared/presentation/collection_view.dart';
+import '../shared/presentation/record_action.dart';
 import '../shared/presentation/record_detail_dialog.dart';
 import '../shared/presentation/records_screen.dart';
 import '../shared/widgets/safelab_widgets.dart';
@@ -16,6 +24,9 @@ import 'appearance_controls.dart';
 import 'destinations.dart';
 import 'more_screen.dart';
 import 'pending_screens.dart';
+import 'record_actions.dart';
+import 'services.dart';
+import 'shell_banners.dart';
 import 'sync_banner.dart';
 
 /// Frame of the signed-in app: top bar, bottom bar and the open screens. It
@@ -25,7 +36,9 @@ class SafeLabShell extends StatefulWidget {
     super.key,
     required this.state,
     required this.workspace,
+    required this.services,
     required this.onRefresh,
+    required this.onChange,
     required this.onToggleTheme,
     required this.onToggleLanguage,
     required this.onSignOut,
@@ -33,8 +46,14 @@ class SafeLabShell extends StatefulWidget {
   final SafeLabState state;
   final Workspace workspace;
 
+  final SafeLabServices services;
+
   /// Loads the data of the session again.
   final Future<void> Function() onRefresh;
+
+  /// Sends a change and returns whether the server saved it. Failures that keep
+  /// the session are thrown.
+  final Future<bool> Function(Future<void> Function() send) onChange;
   final VoidCallback onToggleTheme;
   final VoidCallback onToggleLanguage;
   final VoidCallback onSignOut;
@@ -48,6 +67,7 @@ class _SafeLabShellState extends State<SafeLabShell>
   static const _framePageKey = ValueKey('frame');
   static const _tabPageKey = ValueKey('tab');
   static const _profilePageKey = ValueKey('profile');
+  static const _commandPageKey = ValueKey('command');
 
   /// The frame and the record dialog above it.
   final _frameNavigator = GlobalKey<NavigatorState>();
@@ -65,6 +85,13 @@ class _SafeLabShellState extends State<SafeLabShell>
   /// The record shown in a dialog. Its fields are read again on every build, so
   /// that the dialog follows the latest data.
   ({CollectionView view, String id})? _detail;
+
+  /// The device whose command is being confirmed.
+  String? _commandTarget;
+
+  /// While a change is on its way, no other one can be sent.
+  bool _sending = false;
+  ChangeNotice? _notice;
 
   /// Lives as long as the shell, that is, as long as the session.
   late final SyncController _sync;
@@ -107,6 +134,13 @@ class _SafeLabShellState extends State<SafeLabShell>
       _section = null;
     }
     if (_detailRecord == null) _detail = null;
+    if (_commandActuator == null) _commandTarget = null;
+    // Newer data from the server makes that warning obsolete.
+    if (_notice is ChangeSavedNotRefreshed &&
+        !identical(oldWidget.workspace, widget.workspace) &&
+        !widget.workspace.isOffline) {
+      _notice = null;
+    }
   }
 
   @override
@@ -127,6 +161,29 @@ class _SafeLabShellState extends State<SafeLabShell>
     return null;
   }
 
+  /// Nothing can be changed while showing the copy saved on the device.
+  bool get _online => !widget.workspace.isOffline;
+
+  SubmitChange? get _onSubmit => _sending ? null : _submit;
+
+  /// The devices this user can send commands to now.
+  List<DataRecord> get _commandable =>
+      _online && _user.can(Permissions.actuationExecute)
+      ? [
+          for (final actuator in widget.workspace.of(
+            RecordCollection.actuators,
+          ))
+            if (acceptsCommands(actuator)) actuator,
+        ]
+      : const [];
+
+  DataRecord? get _commandActuator {
+    for (final actuator in _commandable) {
+      if (actuator.id == _commandTarget) return actuator;
+    }
+    return null;
+  }
+
   /// The platform console arrives later; meanwhile that role only has its
   /// profile and the way out.
   List<MainTab> get _tabs => _user.isPlatformAdmin ? const [] : tabsFor(_user);
@@ -140,6 +197,7 @@ class _SafeLabShellState extends State<SafeLabShell>
   bool get _canGoBack =>
       _screenCanPop ||
       _detail != null ||
+      _commandTarget != null ||
       _hasOpenScreen ||
       (_tab != MainTab.home && _tabs.contains(MainTab.home));
 
@@ -147,7 +205,34 @@ class _SafeLabShellState extends State<SafeLabShell>
   void _navigate(VoidCallback change) {
     final before = (_selectedTab, _section, _profileOpen);
     setState(change);
-    if (before != (_selectedTab, _section, _profileOpen)) _sync.refresh();
+    if (before != (_selectedTab, _section, _profileOpen)) {
+      _notice = null;
+      _sync.refresh();
+    }
+  }
+
+  /// Sends one change and then loads the data again, since only that shows what
+  /// the server saved. The change is never repeated.
+  Future<bool> _submit(Future<void> Function() send) async {
+    if (_sending || !_online) return false;
+    setState(() {
+      _sending = true;
+      _notice = null;
+    });
+    try {
+      if (!await widget.onChange(send)) return false;
+      final refreshed = await _sync.refreshAfterWrite();
+      if (mounted && !refreshed) _notice = const ChangeSavedNotRefreshed();
+      return true;
+    } on Exception catch (error) {
+      if (mounted) {
+        _notice = ChangeFailed(error);
+        _sync.refresh();
+      }
+      return false;
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
   }
 
   /// Closes what is on top: the record, a menu, the profile or the section of
@@ -244,7 +329,41 @@ class _SafeLabShellState extends State<SafeLabShell>
     views: views,
     onOpenRecord: _openRecord,
     onChangeList: _sync.refresh,
+    actionsFor: _online
+        ? (view, record) =>
+              recordActions(view.collection, record, _user, widget.services)
+        : null,
+    onSubmit: _onSubmit,
+    footer: _panels(views),
   );
+
+  /// Shortcuts to changes, below the lists of some screens.
+  List<Widget> _panels(List<CollectionView> views) => [
+    if (_online && views.contains(alertsView))
+      AcknowledgePanel(
+        state: widget.state,
+        alerts: [
+          for (final alert in widget.workspace.of(RecordCollection.alerts))
+            if (alertActions(alert, _user).contains(AlertAction.acknowledge))
+              alert,
+        ],
+        gateway: widget.services.alerts,
+        onSubmit: _onSubmit,
+      ),
+    if (views.contains(actuatorsView))
+      RemoteCommandPanel(
+        state: widget.state,
+        actuators: _commandable,
+        onChoose: _sending
+            ? null
+            : (actuator) => setState(() => _commandTarget = actuator.id),
+      ),
+  ];
+
+  void _sendCommand(String actuatorId, RemoteCommand command) {
+    setState(() => _commandTarget = null);
+    _submit(() => widget.services.remote.send(actuatorId, command));
+  }
 
   /// Screens from bottom to top: the tab, a section of More and the profile.
   List<Page<void>> get _pages {
@@ -293,6 +412,8 @@ class _SafeLabShellState extends State<SafeLabShell>
       _navigate(() => _profileOpen = false);
     } else if (section != null && page.key == ValueKey(section)) {
       _navigate(() => _section = null);
+    } else if (page.key == _commandPageKey) {
+      setState(() => _commandTarget = null);
     } else if (page is _DialogPage) {
       setState(() => _detail = null);
     }
@@ -311,6 +432,7 @@ class _SafeLabShellState extends State<SafeLabShell>
     final state = widget.state;
     final detail = _detail;
     final record = _detailRecord;
+    final actuator = _commandActuator;
     // The system back button follows the same order as the one in the top bar.
     // This PopScope is the only one that decides what it does, so the reports of
     // the nested navigators stop here instead of reaching Android.
@@ -335,6 +457,16 @@ class _SafeLabShellState extends State<SafeLabShell>
                   record: record,
                 ),
               ),
+            if (actuator != null)
+              _DialogPage(
+                key: _commandPageKey,
+                child: RemoteCommandDialog(
+                  state: state,
+                  actuator: actuator,
+                  onConfirm: (command) => _sendCommand(actuator.id, command),
+                  onCancel: () => setState(() => _commandTarget = null),
+                ),
+              ),
           ],
           onDidRemovePage: _forgetPage,
         ),
@@ -346,6 +478,8 @@ class _SafeLabShellState extends State<SafeLabShell>
     final state = widget.state;
     final tabs = _tabs;
     final syncError = _sync.error;
+    final notice = _notice;
+    final offlineSince = widget.workspace.offlineSince;
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 72,
@@ -408,12 +542,38 @@ class _SafeLabShellState extends State<SafeLabShell>
       ),
       body: Column(
         children: [
-          if (_sync.showsProgress)
+          if (_sync.showsProgress || _sending)
             LinearProgressIndicator(
               semanticsLabel: state.t('Updating data', 'Actualizando datos'),
             ),
-          if (syncError != null)
-            SyncBanner(state: state, error: syncError, onRetry: _sync.refresh),
+          if (syncError != null || offlineSince != null || notice != null)
+            // With large text the messages scroll instead of taking the room
+            // of the screen below them.
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(context).height * .35,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  children: [
+                    if (notice != null)
+                      ChangeBanner(
+                        state: state,
+                        notice: notice,
+                        onClose: () => setState(() => _notice = null),
+                      ),
+                    if (offlineSince != null)
+                      OfflineBanner(state: state, since: offlineSince),
+                    if (syncError != null)
+                      SyncBanner(
+                        state: state,
+                        error: syncError,
+                        onRetry: _sync.refresh,
+                      ),
+                  ],
+                ),
+              ),
+            ),
           Expanded(
             child: NotificationListener<NavigationNotification>(
               onNotification: _onScreenNavigation,
