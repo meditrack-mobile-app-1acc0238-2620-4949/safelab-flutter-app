@@ -13,9 +13,9 @@ Future<void> launchApp(
   FakeIdentityGateway? gateway,
   PreferencesStore? preferences,
 }) async {
-  // A tall phone screen, so the short screens of the app fit without scrolling.
+  // A very tall screen, so the screens of the app fit without scrolling.
   tester.view
-    ..physicalSize = const Size(480, 1400)
+    ..physicalSize = const Size(480, 2600)
     ..devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final store = preferences ?? FakePreferencesStore();

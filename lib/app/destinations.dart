@@ -1,19 +1,37 @@
+import '../alerts_incidents/presentation/alert_views.dart';
+import '../audit_traceability/presentation/audit_views.dart';
+import '../environmental_compliance/presentation/compliance_views.dart';
+import '../equipment_maintenance/presentation/maintenance_views.dart';
+import '../facility_assets/presentation/facility_views.dart';
+import '../remote_actuation/presentation/remote_views.dart';
+import '../reporting_analytics/presentation/report_views.dart';
+import '../sensor_monitoring/presentation/sensor_views.dart';
 import '../shared/domain/session_user.dart';
+import '../shared/presentation/collection_view.dart';
 
 /// Destinations of the bottom bar, in the order Android shows them.
 enum MainTab {
   home(Permissions.dashboardView, 'Home', 'Inicio'),
-  sensors(Permissions.sensorsView, 'Sensors', 'Sensores'),
-  alerts(Permissions.incidentsView, 'Alerts', 'Alertas'),
-  equipment(Permissions.maintenanceView, 'Equipment', 'Equipos'),
+  sensors(Permissions.sensorsView, 'Sensors', 'Sensores', [sensorsView]),
+  alerts(Permissions.incidentsView, 'Alerts', 'Alertas', [
+    alertsView,
+    incidentsView,
+  ]),
+  equipment(Permissions.maintenanceView, 'Equipment', 'Equipos', [
+    equipmentView,
+    maintenanceView,
+  ]),
   more(null, 'More', 'Más');
 
-  const MainTab(this.permission, this.en, this.es);
+  const MainTab(this.permission, this.en, this.es, [this.views = const []]);
 
   /// `null` for the tab everyone has.
   final String? permission;
   final String en;
   final String es;
+
+  /// Record lists of the tab. Home and More have screens of their own.
+  final List<CollectionView> views;
 }
 
 /// Screens opened from the More tab.
@@ -22,6 +40,7 @@ enum MoreSection {
     permission: Permissions.assetsView,
     titleEn: 'Facilities & assets',
     titleEs: 'Sedes y activos',
+    views: [facilitiesView, assetsView],
   ),
   compliance(
     permission: Permissions.complianceView,
@@ -29,16 +48,23 @@ enum MoreSection {
     titleEs: 'Cumplimiento',
     cardEn: 'Environmental compliance',
     cardEs: 'Cumplimiento ambiental',
+    views: [
+      complianceRulesView,
+      complianceEvaluationsView,
+      complianceViolationsView,
+    ],
   ),
   remote(
     permission: Permissions.actuationView,
     titleEn: 'Remote control',
     titleEs: 'Control remoto',
+    views: [actuatorsView, remoteCommandsView],
   ),
   reports(
     permission: Permissions.reportsView,
     titleEn: 'Reports & analytics',
     titleEs: 'Reportes y análisis',
+    views: [reportsView],
   ),
   audit(
     permission: Permissions.auditView,
@@ -46,6 +72,7 @@ enum MoreSection {
     titleEs: 'Auditoría',
     cardEn: 'Audit & traceability',
     cardEs: 'Auditoría y trazabilidad',
+    views: [auditLogsView],
   ),
   users(
     managerOnly: true,
@@ -71,6 +98,7 @@ enum MoreSection {
     String? cardEs,
     this.descriptionEn = '',
     this.descriptionEs = '',
+    this.views = const [],
   }) : cardEn = cardEn ?? titleEn,
        cardEs = cardEs ?? titleEs;
 
@@ -88,6 +116,9 @@ enum MoreSection {
   final String cardEs;
   final String descriptionEn;
   final String descriptionEs;
+
+  /// Record lists of the section, empty while it is not available.
+  final List<CollectionView> views;
 }
 
 List<MainTab> tabsFor(SessionUser user) => [

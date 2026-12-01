@@ -83,10 +83,10 @@ void main() {
     }
   });
 
-  test('loads the user of a token from the bootstrap', () async {
+  test('loads the workspace of a token from the bootstrap', () async {
     client.answer = _bootstrap();
 
-    final user = await api.loadUser('new-token');
+    final user = (await api.loadWorkspace('new-token')).user;
 
     final call = client.calls.single;
     expect(call.method, ApiMethod.get);
@@ -102,15 +102,17 @@ void main() {
   test('names the platform when the user has no organization', () async {
     client.answer = _bootstrap(user: {'organizationId': null});
 
-    final user = await api.loadUser('new-token');
+    final workspace = await api.loadWorkspace('new-token');
 
-    expect(user.organizationName, 'SafeLab Platform');
+    expect(workspace.user.organizationName, 'SafeLab Platform');
   });
 
   test('grants nothing when the permissions are missing', () async {
     client.answer = _bootstrap(user: {'effectivePermissions': null});
 
-    expect((await api.loadUser('new-token')).permissions, isEmpty);
+    final workspace = await api.loadWorkspace('new-token');
+
+    expect(workspace.user.permissions, isEmpty);
   });
 
   test('rejects a bootstrap without a usable user', () async {
@@ -121,7 +123,7 @@ void main() {
     ]) {
       client.answer = answer;
 
-      await expectLater(api.loadUser('new-token'), throwsFormatException);
+      await expectLater(api.loadWorkspace('new-token'), throwsFormatException);
     }
   });
 

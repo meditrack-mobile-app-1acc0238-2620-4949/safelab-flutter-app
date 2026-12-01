@@ -59,9 +59,24 @@ class _SafeLabAppState extends State<SafeLabApp> {
 
   /// Failures are thrown to the sign-in screen, which explains them.
   Future<void> _signIn(String identifier, String password) async {
-    final user = await _session.signIn(identifier, password);
-    if (user == null || !mounted) return;
-    setState(() => _state = _state.signedInAs(user));
+    final workspace = await _session.signIn(identifier, password);
+    if (workspace == null || !mounted) return;
+    setState(() => _state = _state.signedInWith(workspace));
+  }
+
+  /// Brings the latest data and permissions, or closes a session the server no
+  /// longer accepts. Failures are thrown to the shell, which offers to retry.
+  Future<void> _refresh() async {
+    final result = await _session.refresh();
+    if (!mounted) return;
+    switch (result) {
+      case SessionRefreshed(:final workspace):
+        setState(() => _state = _state.signedInWith(workspace));
+      case SessionExpired():
+        setState(() => _state = _state.signedOut(reason: result));
+      case SessionRefreshDiscarded():
+        break;
+    }
   }
 
   /// Leaves the app at once; the token is revoked in the background.
@@ -72,7 +87,7 @@ class _SafeLabAppState extends State<SafeLabApp> {
 
   @override
   Widget build(BuildContext context) {
-    final user = _state.user;
+    final workspace = _state.workspace;
     return MaterialApp(
       title: 'SafeLab',
       debugShowCheckedModeBanner: false,
@@ -97,16 +112,18 @@ class _SafeLabAppState extends State<SafeLabApp> {
           ),
         );
       },
-      home: user == null
+      home: workspace == null
           ? LoginScreen(
               state: _state,
               onSignIn: _signIn,
+              initialFailure: _state.sessionEnd,
               onToggleTheme: _toggleTheme,
               onToggleLanguage: _toggleLanguage,
             )
           : SafeLabShell(
               state: _state,
-              user: user,
+              workspace: workspace,
+              onRefresh: _refresh,
               onToggleTheme: _toggleTheme,
               onToggleLanguage: _toggleLanguage,
               onSignOut: _signOut,

@@ -7,8 +7,6 @@ import '../support/app_robot.dart';
 import '../support/fake_identity_gateway.dart';
 import '../support/test_users.dart';
 
-const _pending = 'This section is not available in this version yet.';
-
 void main() {
   Future<void> pressSystemBack(WidgetTester tester) async {
     await tester.binding.handlePopRoute();
@@ -30,7 +28,7 @@ void main() {
     expect(shownTitle(tester), 'Home');
     expect(find.text('Dashboard'), findsOneWidget);
     expect(find.text('Test Laboratory'), findsOneWidget);
-    expect(find.text(_pending), findsOneWidget);
+    expect(find.text('Assigned devices'), findsOneWidget);
   });
 
   testWidgets('a technician has no equipment tab', (tester) async {
@@ -141,12 +139,13 @@ void main() {
     await openTab(tester, 'More');
     await tapAndSettle(tester, find.text('Remote control'));
 
-    Navigator.of(tester.element(find.text(_pending))).pop();
+    final search = find.byKey(const Key('recordSearch'));
+    Navigator.of(tester.element(search)).pop();
     await tester.pumpAndSettle();
     await tapAndSettle(tester, find.byTooltip('Cambiar a español'));
 
     expect(shownTitle(tester), 'Más');
-    expect(find.text(_pending), findsNothing);
+    expect(search, findsNothing);
   });
 
   testWidgets('choosing a tab closes the open screen', (tester) async {
