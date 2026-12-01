@@ -9,4 +9,22 @@ enum InputProblem {
   incidentDescriptionLength,
   sensorRange,
   readingNotNumeric,
+
+  // Registration and invitations.
+  names,
+  phone,
+  email,
+  password,
+  invitationCode,
+  companyDetails,
+  termsNotAccepted,
+
+  // Profile.
+  profileFirstNames,
+  profileLastNames,
+  profilePhone,
+  age,
+  city,
+  jobTitle,
+  emailChange,
 }

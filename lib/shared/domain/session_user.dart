@@ -34,6 +34,8 @@ class SessionUser {
     this.city = '',
     this.jobTitle = '',
     this.organizationName = '',
+    this.organizationId = '',
+    this.segment = '',
     this.permissions = const {},
     this.fullName = '',
     this.facilityIds = const [],
@@ -50,6 +52,12 @@ class SessionUser {
   final String city;
   final String jobTitle;
   final String organizationName;
+
+  /// Empty for a platform administrator.
+  final String organizationId;
+
+  /// Business segment of the organization, which decides the roles it invites.
+  final String segment;
 
   /// Name as the server writes it, used where a record names a person.
   final String fullName;

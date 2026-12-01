@@ -38,4 +38,57 @@ String describeProblem(InputProblem problem, Translate t) => switch (problem) {
     'Reading must be numeric',
     'La lectura debe ser numérica',
   ),
+  InputProblem.names => t(
+    'Enter valid names (letters only).',
+    'Ingresa nombres válidos (solo letras).',
+  ),
+  InputProblem.phone => t(
+    'Invalid phone number.',
+    'Número de celular inválido.',
+  ),
+  InputProblem.email => t('Invalid email.', 'Correo inválido.'),
+  InputProblem.password => t(
+    'Check the password rules and confirmation.',
+    'Verifica las reglas y confirmación de contraseña.',
+  ),
+  InputProblem.invitationCode => t(
+    'Enter the invitation code.',
+    'Ingresa el código de invitación.',
+  ),
+  InputProblem.companyDetails => t(
+    'Review the company details, RUC and corporate email.',
+    'Verifica la empresa, el RUC y el correo corporativo.',
+  ),
+  InputProblem.termsNotAccepted => t(
+    'Accept the Terms and Conditions to create your account.',
+    'Acepta los Términos y condiciones para crear tu cuenta.',
+  ),
+  InputProblem.profileFirstNames => t(
+    'Use letters only for first names (2–70 characters).',
+    'Escribe solo letras en nombres (2–70 caracteres).',
+  ),
+  InputProblem.profileLastNames => t(
+    'Use letters only for last names (2–70 characters).',
+    'Escribe solo letras en apellidos (2–70 caracteres).',
+  ),
+  InputProblem.profilePhone => t(
+    'Enter 9 to 15 digits for the mobile phone.',
+    'Ingresa de 9 a 15 dígitos para el celular.',
+  ),
+  InputProblem.age => t(
+    'Age must be between 18 and 120, or left blank.',
+    'La edad debe estar entre 18 y 120, o dejarse vacía.',
+  ),
+  InputProblem.city => t(
+    'City must contain letters only (2–60 characters).',
+    'La ciudad debe contener solo letras (2–60 caracteres).',
+  ),
+  InputProblem.jobTitle => t(
+    'Job title must contain letters only (2–60 characters).',
+    'El cargo debe contener solo letras (2–60 caracteres).',
+  ),
+  InputProblem.emailChange => t(
+    'Email changes are not enabled in this API version.',
+    'El cambio de correo no está habilitado en esta versión de la API.',
+  ),
 };
