@@ -16,6 +16,9 @@ enum RecordCollection {
   complianceRules,
   complianceEvaluations,
   complianceViolations,
+
+  /// The companies. Only the platform administrator sees more than their own.
+  organizations,
   users,
   invitations,
   subscriptions,

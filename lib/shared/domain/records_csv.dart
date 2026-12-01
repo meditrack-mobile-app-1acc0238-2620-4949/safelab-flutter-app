@@ -21,25 +21,31 @@ final _plainNumber = RegExp(r'^[+-]?(\d+(\.\d+)?|\.\d+)([eE][+-]?\d+)?$');
 final _cellBreak = RegExp(r'[\t\r\n]');
 
 /// CSV of the [shown] records, laid out as the Android app does it: the columns
-/// are the first fields of the first record of [all], every value is quoted and
-/// there is no line break at the end.
+/// are the given ones or else the first fields of the first record of [all],
+/// every value is quoted and there is no line break at the end.
 ///
 /// Unlike Android, [privateFields] are left out and texts that a spreadsheet
 /// could run as a formula are marked as text.
 String recordsCsv({
   required List<DataRecord> all,
   required List<DataRecord> shown,
+  List<String>? columns,
 }) {
-  final columns = all.isEmpty
-      ? const ['id']
-      : all.first.fields.keys
-            .where((key) => !privateFields.contains(key))
-            .take(_maxColumns)
-            .toList();
-  final header = _line(columns.map(_asText));
+  final chosen =
+      columns ??
+      (all.isEmpty
+          ? const ['id']
+          : all.first.fields.keys
+                .where((key) => !privateFields.contains(key))
+                .take(_maxColumns));
+  final names = [
+    for (final key in chosen)
+      if (!privateFields.contains(key)) key,
+  ];
+  final header = _line(names.map(_asText));
   final rows = shown.map(
     (record) => _line([
-      for (final column in columns)
+      for (final column in names)
         // A record without the field leaves it empty.
         record.fields.containsKey(column) ? _text(record.fields[column]) : '',
     ]),

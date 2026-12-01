@@ -1,5 +1,6 @@
 import '../domain/data_record.dart';
 import '../domain/workspace.dart';
+import 'error_messages.dart';
 
 /// How the records of a collection are listed. Each bounded context declares the
 /// views of its own records.
@@ -10,6 +11,9 @@ class CollectionView {
     required this.titleEs,
     required this.subtitle,
     this.title = nameTitle,
+    this.describe,
+    this.csvColumns,
+    this.filtersByStatus = true,
   });
 
   final RecordCollection collection;
@@ -21,6 +25,18 @@ class CollectionView {
   /// First and second line of a record.
   final String Function(DataRecord record) title;
   final String Function(DataRecord record) subtitle;
+
+  /// Second line that needs the language of the app, used instead of
+  /// [subtitle].
+  final String Function(DataRecord record, Translate t)? describe;
+
+  /// Columns of the CSV. `null` takes them from the first record.
+  final List<String>? csvColumns;
+
+  final bool filtersByStatus;
+
+  String describeRecord(DataRecord record, Translate t) =>
+      describe?.call(record, t) ?? subtitle(record);
 }
 
 /// Name, title, code or identifier of a record, as the Android app picks it.

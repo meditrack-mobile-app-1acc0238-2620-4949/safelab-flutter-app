@@ -38,6 +38,10 @@ String describeProblem(InputProblem problem, Translate t) => switch (problem) {
     'Reading must be numeric',
     'La lectura debe ser numérica',
   ),
+  InputProblem.platformReadingOutOfRange => t(
+    'The server cannot record a reading outside the limits from a platform account.',
+    'El servidor no puede registrar una lectura fuera de los límites desde una cuenta de plataforma.',
+  ),
   InputProblem.names => t(
     'Enter valid names (letters only).',
     'Ingresa nombres válidos (solo letras).',

@@ -48,7 +48,7 @@ class RecordRows extends StatelessWidget {
       for (final record in records.take(limit ?? records.length))
         RecordCard(
           title: view.title(record),
-          subtitle: view.subtitle(record),
+          subtitle: view.describeRecord(record, state.t),
           status: _pill(record),
           actions: _menu(record),
           onTap: () => onOpenRecord(record),

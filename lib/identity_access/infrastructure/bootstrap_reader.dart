@@ -1,6 +1,7 @@
 import '../../shared/domain/data_record.dart';
 import '../../shared/domain/session_user.dart';
 import '../../shared/domain/workspace.dart';
+import '../../subscription_billing/domain/receipts.dart';
 
 /// Reads the answer of `/integration/bootstrap`.
 Workspace readWorkspace(Map<String, dynamic> bootstrap) {
@@ -51,11 +52,16 @@ Workspace readWorkspace(Map<String, dynamic> bootstrap) {
         _records(bootstrap[collection.name]).where(belongs),
       ),
   };
-  // The receipts come inside each subscription.
-  records[RecordCollection.invoices] = List.unmodifiable([
-    for (final subscription in records[RecordCollection.subscriptions]!)
-      ..._records(subscription.fields['invoices']),
-  ]);
+  // A company is not a record of itself, and the receipts come inside each
+  // subscription.
+  records[RecordCollection.organizations] = List.unmodifiable(
+    _records(bootstrap['organizations']).where(
+      (company) => sessionUser.isPlatformAdmin || company.id == organizationId,
+    ),
+  );
+  records[RecordCollection.invoices] = List.unmodifiable(
+    receiptsOf(records[RecordCollection.subscriptions]!),
+  );
 
   return Workspace(
     user: sessionUser,

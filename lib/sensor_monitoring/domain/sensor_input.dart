@@ -51,6 +51,14 @@ InputProblem? checkSensorRange(String name, double? min, double? max) =>
     ? InputProblem.sensorRange
     : null;
 
+/// Whether the server finds [reading] within the limits. It may keep them
+/// without decimals, so both versions of each limit are respected.
+bool isWithinLimits(double reading, double min, double max) =>
+    reading >= min &&
+    reading >= min.truncateToDouble() &&
+    reading <= max &&
+    reading <= max.truncateToDouble();
+
 /// A new code such as `SEN-1A2B3C4D`.
 String newSensorCode([Random? random]) {
   final source = random ?? Random.secure();

@@ -9,6 +9,7 @@ enum InputProblem {
   incidentDescriptionLength,
   sensorRange,
   readingNotNumeric,
+  platformReadingOutOfRange,
 
   // Registration and invitations.
   names,
