@@ -47,3 +47,10 @@ String describeChangeError(Object error, Translate t) => switch (error) {
     message,
   _ => describeError(error, t),
 };
+
+/// [describeChangeError], warning when the change may have been saved although
+/// no answer arrived.
+String describeFailedChange(Object error, Translate t) =>
+    error is ApiNetworkException
+    ? '${describeError(error, t)} ${t('The change may have been saved: check before repeating it.', 'Es posible que el cambio se haya guardado: revisa antes de repetirlo.')}'
+    : describeChangeError(error, t);

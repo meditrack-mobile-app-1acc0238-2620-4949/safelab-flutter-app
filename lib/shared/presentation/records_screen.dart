@@ -10,6 +10,9 @@ import '../domain/records_csv.dart';
 import '../domain/workspace.dart';
 import '../widgets/safelab_widgets.dart';
 import 'collection_view.dart';
+import 'entry_form.dart';
+import 'entry_option.dart';
+import 'prepared_change.dart';
 import 'record_action.dart';
 import 'record_list.dart';
 import 'status_labels.dart';
@@ -31,6 +34,7 @@ class RecordsScreen extends StatefulWidget {
     this.actionsFor,
     this.onSubmit,
     this.footer = const [],
+    this.entry,
   });
   final SafeLabState state;
   final Workspace workspace;
@@ -52,12 +56,16 @@ class RecordsScreen extends StatefulWidget {
   /// Panels below the list.
   final List<Widget> footer;
 
+  /// The form to add a record, or `null` if nothing can be added.
+  final EntryOption? entry;
+
   @override
   State<RecordsScreen> createState() => _RecordsScreenState();
 }
 
 class _RecordsScreenState extends State<RecordsScreen> {
   final _search = TextEditingController();
+  final _draft = EntryDraft();
   int _selected = 0;
 
   /// `null` shows every status.
@@ -66,7 +74,30 @@ class _RecordsScreenState extends State<RecordsScreen> {
   @override
   void dispose() {
     _search.dispose();
+    _draft.dispose();
     super.dispose();
+  }
+
+  Future<void> _saveEntry(EntryOption entry) async {
+    final submit = widget.onSubmit;
+    if (submit == null) return;
+    final change = entry.prepare(
+      _draft.name.text.trim(),
+      _draft.note.text.trim(),
+      _draft.assigneeId,
+    );
+    setState(() {
+      _draft.saved = false;
+      _draft.problem = change is InvalidInput ? change.problem : null;
+    });
+    if (change is! ReadyChange) return;
+    // A rejected entry is kept, to correct it and try again.
+    if (!await submit(change.send) || !mounted) return;
+    setState(() {
+      _draft
+        ..clear()
+        ..saved = true;
+    });
   }
 
   void _select(int index) {
@@ -107,6 +138,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
     final state = widget.state;
     final view = widget.views[_selected];
     final actionsFor = widget.actionsFor;
+    final entry = widget.entry;
     final title = state.t(view.titleEn, view.titleEs);
     final all = widget.workspace.of(view.collection);
     final statuses = <String>{
@@ -184,6 +216,20 @@ class _RecordsScreenState extends State<RecordsScreen> {
           ),
         ),
         ...widget.footer,
+        if (entry != null)
+          EntryForm(
+            state: state,
+            option: entry,
+            draft: _draft,
+            onToggle: () => setState(() {
+              _draft
+                ..open = !_draft.open
+                ..saved = false;
+            }),
+            onCancel: () => setState(() => _draft.open = false),
+            onAssign: (id) => setState(() => _draft.assigneeId = id),
+            onSave: widget.onSubmit == null ? null : () => _saveEntry(entry),
+          ),
       ],
     );
   }

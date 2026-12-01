@@ -10,7 +10,7 @@ List<RecordAction> alertRecordActions(
   AlertsGateway gateway,
 ) => [
   for (final action in alertActions(alert, user))
-    RecordAction(
+    SendAction(
       labelEn: switch (action) {
         AlertAction.acknowledge => 'Acknowledge',
         AlertAction.resolve => 'Resolve alert',
@@ -31,7 +31,7 @@ List<RecordAction> incidentRecordActions(
   AlertsGateway gateway,
 ) => [
   for (final action in incidentActions(incident, user))
-    RecordAction(
+    SendAction(
       labelEn: switch (action) {
         IncidentAction.investigate => 'Investigate',
         IncidentAction.resolve => 'Resolve incident',
