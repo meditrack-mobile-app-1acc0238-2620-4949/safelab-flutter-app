@@ -18,12 +18,17 @@ class SensorEditor extends StatefulWidget {
     required this.gateway,
     required this.onSave,
     required this.onClose,
+    this.onlyWithinLimits = false,
   });
   final SafeLabState state;
   final DataRecord record;
   final SensorsGateway gateway;
   final SubmitChange? onSave;
   final VoidCallback onClose;
+
+  /// For the platform administrator: a reading outside the limits would be saved
+  /// without its alert, and then fail.
+  final bool onlyWithinLimits;
 
   @override
   State<SensorEditor> createState() => _SensorEditorState();
@@ -71,6 +76,11 @@ class _SensorEditorState extends State<SensorEditor> {
     // Only a new value is recorded.
     final changed =
         reading != null && reading != parseMeasure(widget.record.text('value'));
+    if (changed &&
+        widget.onlyWithinLimits &&
+        !isWithinLimits(reading, min, max)) {
+      return const InvalidInput(InputProblem.platformReadingOutOfRange);
+    }
     return ReadyChange(
       () => widget.gateway.configure(id, changes),
       followUp: changed

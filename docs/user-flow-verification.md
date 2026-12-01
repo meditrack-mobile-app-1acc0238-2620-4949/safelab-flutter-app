@@ -34,8 +34,7 @@ El informe no describe estos casos, presentes en el código de Android y en
 Flutter: cuenta pendiente de activación, fallo al cargar los datos después de
 aceptar las credenciales (no se abre la sesión), campos vacíos (el servidor
 responde HTTP 400) y administrador de plataforma, que no llega al panel de un
-laboratorio. En Flutter ese administrador ve por ahora un aviso, con acceso a su
-perfil y a cerrar sesión.
+laboratorio, sino al resumen de su consola.
 
 ## UF-02 paso a paso
 
@@ -206,6 +205,16 @@ se ejecuta en las pruebas automáticas, que usan una copia en memoria.
 | Empresa sin suscripción | pantalla vacía | mensaje que lo indica | explicar el vacío |
 | Estados de usuarios e invitaciones en español | algunos como los escribe el servidor | traducidos | un solo idioma |
 
+| Términos en inglés | no existen | borrador equivalente al español, según el idioma de la app | la app es bilingüe |
+| Consola: recibos del resumen | cuenta las suscripciones bajo "Próximos" | cuenta los recibos próximos | el número coincide con su descripción |
+| Consola: volver desde las secciones de "Más" | regresa al resumen | regresa a "Más", con botón de retroceso | seguir el camino recorrido |
+| Consola: escalar una alerta | se ofrece y el servidor la rechaza | no se ofrece | la API exige una empresa |
+| Consola: lectura fuera de rango | se envía; probablemente se guarda sin alerta y responde con error | no se envía y se explica | no dejar el registro a medias |
+| Consola: sedes al editar un equipo | las de todas las empresas | las de la empresa del equipo | la API rechaza las demás |
+| Consola: configuración | campos editables que no se guardan | valores de solo lectura | no aparentar que se guarda |
+| Consola: error al actualizar | texto en la pantalla | aviso sin botón de reintento; también se muestra la copia sin conexión | mismo comportamiento que el resto de la app |
+| Consola: nombres de las listas | algunas muestran la clave, como "incidents" | traducidos | un solo idioma |
+
 ## Portapapeles y cierre de sesión
 
 El CSV copiado **permanece en el portapapeles del dispositivo después de cerrar
@@ -215,7 +224,8 @@ o el sistema lo borre. La app no vacía el portapapeles.
 ## Pendiente
 
 - Probar contra la API lo indicado en "Sin probar contra la API".
-- Consola de plataforma.
-- Aprobar los términos, completar sus datos y redactar su versión en inglés.
+- Aprobar los términos en los dos idiomas y completar sus datos.
 - Probar con cuentas reales los demás roles.
 - Probar los flujos en un dispositivo físico.
+- Probar la consola de plataforma con una cuenta real de administrador.
+- Distribuir la app con Firebase App Distribution e instalarla desde allí.

@@ -1,6 +1,6 @@
 # SafeLab · Flutter
 
-SafeLab is a laboratory cold-chain monitoring app. This repository is its Flutter version, built from the native Android app `safelab-mobile-app` (tag `av2-v2.5.3`) and connected to the SafeLab REST API. The migration is in progress.
+SafeLab is a laboratory cold-chain monitoring app. This repository is its Flutter version, built from the native Android app `safelab-mobile-app` (tag `av2-v2.5.3`) and connected to the SafeLab REST API.
 
 ## Implemented
 
@@ -16,10 +16,11 @@ SafeLab is a laboratory cold-chain monitoring app. This repository is its Flutte
 - Registration of a company or with an invitation code, after accepting the draft Terms and Conditions.
 - Profile with edition of personal data.
 - For the general manager: employees, invitations, permissions, assigned equipment and sensors, and the subscription.
+- Console for the platform administrator: companies, accounts, subscriptions, receipts and activity.
 - Sign out.
 - Light and dark themes, in English and Spanish.
 
-The platform administrator console is pending: that role is told so. The app shows no sample data.
+The app shows no sample data.
 
 ## Running
 
@@ -30,7 +31,9 @@ flutter run
 
 The app uses the production API, `https://safelab-platform-api.onrender.com/api/v1`, and needs an existing active account. The first request may take longer while the server wakes up. Android is the supported platform.
 
-`flutter test` uses simulated data and never calls that API.
+`flutter test` uses simulated data and never calls that API. It includes the accessibility guidelines of `flutter_test` (touch targets, labels and contrast) on the main screens in both themes, and text at 200 % on a narrow screen.
+
+To give the app to testers, see [docs/distribution.md](docs/distribution.md).
 
 ## Session
 
@@ -43,7 +46,7 @@ The app uses the production API, `https://safelab-platform-api.onrender.com/api/
 
 A company registers with its general manager, and an employee joins with the code of an invitation, which gives their email. The new account stays pending until it is verified: the API has no endpoint to activate it, so the app only shows its reference.
 
-Nothing is sent until the person accepts the Terms and Conditions. The app requires it; the API does not store the acceptance. The terms are a **draft** in Spanish (`lib/identity_access/domain/terms.dart`) with details still to be filled in between square brackets, and the screen says so. A test fails if they are marked as final while a bracket remains. The English version will be written once the draft is approved.
+Nothing is sent until the person accepts the Terms and Conditions. The app requires it; the API does not store the acceptance. The terms are a **draft**, in English and Spanish (`lib/identity_access/domain/terms.dart`), with details still to be filled in between square brackets, and the screen says so. Tests fail if one language is marked as final while a bracket remains, or if the two languages stop having the same parts, references and missing details.
 
 ## Data updates
 
@@ -105,6 +108,16 @@ A form keeps what was typed when the data is updated, when the connection is los
 - Seats in use are active employees plus pending invitations, as in Android. The server also counts accounts that are not active yet, so it may reject an invitation while the app still shows seats.
 - The subscription and its receipts are read only.
 
+## Platform console
+
+The platform administrator has four tabs: Overview, Organizations, Activity & audit and More (global users, subscriptions, settings, profile and sign out). The server sends the records of every company.
+
+- A company shows its employees, equipment, sensors, remote devices, subscription, receipts, alerts, incidents and activity. "View all" opens the full list, with search, status filter and CSV.
+- Equipment, sensors, alerts and incidents can be changed from the full lists.
+- Two operations are not offered because the server cannot complete them for an account without a company: escalating an alert, and recording a sensor reading outside its limits (the reading would be saved without its alert and the request would fail).
+- Settings are read only: the server has none, so the app shows the fixed values of the Android app.
+- If an update fails, the message has no retry button; the app tries again on its own.
+
 ## Offline data
 
 After each successful update, sensors, equipment and alerts are copied to a SQLite database on the device (`safelab_cache.db`), without passwords or tokens. It holds one user at a time.
@@ -132,7 +145,8 @@ Numbers are not changed, negative ones included, even when the server sends them
 ```
 lib/
   app/                # Composition, shared state, navigation and visual theme
-  identity_access/    # Session, sign-in, registration, terms and the company's users
+  identity_access/    # Session, sign-in, registration, terms, the company's users
+                      # and the platform console
   user_profiles/      # Profile and its edition
   subscription_billing/ # Plan, seats and receipts
   dashboard_insights/ # Dashboard screen

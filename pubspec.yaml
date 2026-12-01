@@ -1,7 +1,7 @@
 name: safelab_flutter_app
 description: SafeLab - Cold-chain monitoring app built with Flutter.
 publish_to: none
-version: 0.3.2+3
+version: 0.4.0+4
 
 environment:
   sdk: ^3.12.0

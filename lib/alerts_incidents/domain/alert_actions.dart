@@ -13,7 +13,10 @@ List<AlertAction> alertActions(DataRecord alert, SessionUser user) => [
   if (!const {'resolved', 'closed'}.contains(alert.status) &&
       user.can(Permissions.incidentsResolve))
     AlertAction.resolve,
-  if (requiresAttention(alert) && user.can(Permissions.incidentsCreate))
+  // The server cannot escalate from an account without a company.
+  if (requiresAttention(alert) &&
+      user.can(Permissions.incidentsCreate) &&
+      !user.isPlatformAdmin)
     AlertAction.escalate,
 ];
 

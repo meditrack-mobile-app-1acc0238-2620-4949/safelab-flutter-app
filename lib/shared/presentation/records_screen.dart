@@ -35,6 +35,8 @@ class RecordsScreen extends StatefulWidget {
     this.onSubmit,
     this.footer = const [],
     this.entry,
+    this.heading,
+    this.description,
   });
   final SafeLabState state;
   final Workspace workspace;
@@ -58,6 +60,10 @@ class RecordsScreen extends StatefulWidget {
 
   /// The form to add a record, or `null` if nothing can be added.
   final EntryOption? entry;
+
+  /// Replace the text of the first panel.
+  final String? heading;
+  final String? description;
 
   @override
   State<RecordsScreen> createState() => _RecordsScreenState();
@@ -121,7 +127,11 @@ class _RecordsScreenState extends State<RecordsScreen> {
     try {
       await Clipboard.setData(
         ClipboardData(
-          text: recordsCsv(all: all, shown: shown),
+          text: recordsCsv(
+            all: all,
+            shown: shown,
+            columns: widget.views[_selected].csvColumns,
+          ),
         ),
       );
     } on PlatformException {
@@ -154,11 +164,13 @@ class _RecordsScreenState extends State<RecordsScreen> {
     return ScreenBody(
       children: [
         HeroPanel(
-          title: title,
-          subtitle: state.t(
-            'Records from your authorized facilities and equipment.',
-            'Registros de las instalaciones y equipos autorizados.',
-          ),
+          title: widget.heading ?? title,
+          subtitle:
+              widget.description ??
+              state.t(
+                'Records from your authorized facilities and equipment.',
+                'Registros de las instalaciones y equipos autorizados.',
+              ),
         ),
         const SizedBox(height: 17),
         if (widget.views.length > 1)
@@ -190,7 +202,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
         ),
         const SizedBox(height: 10),
         // A chosen status stays available even if no record has it any more.
-        if (statuses.isNotEmpty || _status != null)
+        if (view.filtersByStatus && (statuses.isNotEmpty || _status != null))
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: _statusFilter(statuses),

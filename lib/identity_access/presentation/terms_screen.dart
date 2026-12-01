@@ -5,21 +5,16 @@ import '../../app/app_theme.dart';
 import '../../shared/widgets/safelab_widgets.dart';
 import '../domain/terms.dart';
 
-/// The Terms and Conditions, in Spanish, the only language they are written in.
+/// The Terms and Conditions in the language of the app.
 class TermsScreen extends StatelessWidget {
-  const TermsScreen({
-    super.key,
-    required this.state,
-    required this.onBack,
-    this.terms = safeLabTerms,
-  });
+  const TermsScreen({super.key, required this.state, required this.onBack});
   final SafeLabState state;
   final VoidCallback onBack;
-  final Terms terms;
 
   @override
   Widget build(BuildContext context) {
     final t = state.t;
+    final terms = safeLabTerms(spanish: state.spanish);
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
@@ -42,18 +37,10 @@ class TermsScreen extends StatelessWidget {
               ),
               const SizedBox(height: 11),
             ],
-            if (!state.spanish) ...[
-              const EmptyState(
-                message:
-                    'The text is shown in Spanish. The English version will be '
-                    'written once the draft is approved.',
-              ),
-              const SizedBox(height: 11),
-            ],
             Semantics(
               header: true,
               child: Text(
-                'Términos y Condiciones de SafeLab — Versión ${terms.version} '
+                '${terms.title} — ${t('Version', 'Versión')} ${terms.version} '
                 '— ${terms.date}',
                 style: const TextStyle(
                   fontSize: 20,
