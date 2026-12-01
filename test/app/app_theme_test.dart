@@ -66,6 +66,20 @@ void main() {
     );
   }
 
+  for (final dark in [false, true]) {
+    test(
+      'short messages are readable in the ${dark ? 'dark' : 'light'} theme',
+      () {
+        final scheme = safeLabTheme(dark).colorScheme;
+
+        expect(
+          _contrast(scheme.onInverseSurface, scheme.inverseSurface),
+          greaterThanOrEqualTo(4.5),
+        );
+      },
+    );
+  }
+
   test('toolbar badges and the selected tab are readable', () {
     for (final badge in [SafeLabPalette.indigo, SafeLabPalette.blue]) {
       expect(_contrast(Colors.white, badge), greaterThanOrEqualTo(4.5));

@@ -7,15 +7,12 @@ import '../widgets/safelab_widgets.dart';
 import 'collection_view.dart';
 import 'error_messages.dart';
 
-/// Fields that are never shown.
-const _hiddenFields = {'password', 'token', 'resourceIds', 'facilityIds'};
-
 /// The fields of a record, as the Android app lists them: the first 18, without
 /// lists or nested objects.
 List<MapEntry<String, Object>> detailFields(DataRecord record) => [
   for (final MapEntry(:key, :value)
       in record.fields.entries
-          .where((entry) => !_hiddenFields.contains(entry.key))
+          .where((entry) => !privateFields.contains(entry.key))
           .take(18))
     if (value != null && value is! Map && value is! List) MapEntry(key, value),
 ];

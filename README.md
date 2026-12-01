@@ -8,12 +8,13 @@ SafeLab is a laboratory cold-chain monitoring app. This repository is its Flutte
 - Bottom navigation and More menu according to the effective permissions of the user.
 - Dashboard with the counts of the organization, shortcuts and the latest alerts.
 - Read-only lists and details of sensors, alerts, incidents, equipment, maintenance history, facilities, assets, compliance, remote devices, commands, reports and the audit trail, with search and status filter.
+- CSV export of the records a list shows, copied to the clipboard.
 - Automatic data updates while the app is in use.
 - Read-only profile.
 - Sign out.
 - Light and dark themes, in English and Spanish.
 
-Creating, editing and deleting records, actions on them, CSV export, offline data, registration, profile editing, user and subscription management and the platform administrator console are pending. Sections that are not available yet say so: the app shows no sample data.
+Creating, editing and deleting records, actions on them, offline data, registration, profile editing, user and subscription management and the platform administrator console are pending. Sections that are not available yet say so: the app shows no sample data.
 
 ## Running
 
@@ -40,6 +41,20 @@ The app asks for `/integration/bootstrap` again when you move between screens or
 - If an update fails, the data on screen stays and a message offers to retry. The next automatic update also clears it.
 - Each update brings the current permissions: tabs, sections and records that are no longer allowed disappear.
 - If the server no longer accepts the session (expired, or inactive account), the app returns to the sign-in screen and says why.
+
+## CSV export
+
+"Export CSV" copies to the clipboard the records that match the search and the status filter. The layout is the one of the Android app: up to 12 columns, taken from the first record of the list, with every value quoted. Passwords, tokens and the identifiers of assigned resources are never included.
+
+Spreadsheet programs may run a text as a formula. Unlike Android, the app puts an apostrophe, which may be visible in the cell, before:
+
+- a text that starts with `=`, `+`, `-` or `@` (also in their full-width forms), even after spaces, control or invisible characters;
+- a text that starts with a control character, such as a tab or a line break;
+- the same signs right after a tab or a line break inside a text, where pasting could start another cell.
+
+Numbers are not changed, negative ones included, even when the server sends them as text. This covers comma-separated text and pasting; a spreadsheet told to split at another character, such as `;`, is not covered.
+
+**The copied text stays in the clipboard of the device after signing out or closing the app**, where other apps may read it, until something else is copied or the system clears it.
 
 ## Architecture
 

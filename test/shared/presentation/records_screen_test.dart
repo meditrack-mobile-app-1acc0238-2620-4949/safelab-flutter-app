@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safelab_flutter_app/shared/application/api_exception.dart';
+import 'package:safelab_flutter_app/shared/domain/workspace.dart';
 
 import '../../support/app_robot.dart';
 import '../../support/fake_identity_gateway.dart';
+import '../../support/test_data.dart';
 import '../../support/test_users.dart';
 
 const _search = Key('recordSearch');
@@ -209,5 +212,117 @@ void main() {
     expect(find.text('Buscar registros'), findsOneWidget);
     expect(find.text('Estado: Todos'), findsOneWidget);
     expect(find.text('Fuera de rango'), findsOneWidget);
+  });
+
+  group('Export CSV', () {
+    const export = Key('exportCsv');
+
+    /// Replaces the clipboard of the device and returns what is copied to it.
+    List<String> fakeClipboard(WidgetTester tester, {bool fails = false}) {
+      final copied = <String>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method != 'Clipboard.setData') return null;
+        if (fails) throw PlatformException(code: 'too-large');
+        copied.add((call.arguments as Map)['text'] as String);
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      return copied;
+    }
+
+    const header = '"id","code","name","unit","value","status","connection"';
+
+    testWidgets('copies the records that match and says so', (tester) async {
+      final copied = fakeClipboard(tester);
+      await openSensors(tester);
+      await tester.enterText(find.byKey(_search), 'freezer');
+      await tester.pumpAndSettle();
+
+      await tapAndSettle(tester, find.byKey(export));
+
+      expect(copied, [
+        '$header\n"1","SEN-1","Freezer probe","°C","3.8","normal","online"',
+      ]);
+      expect(
+        find.text('CSV copied to the clipboard. Records: 1'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('follows the status filter', (tester) async {
+      final copied = fakeClipboard(tester);
+      await openSensors(tester);
+      await tapAndSettle(tester, find.byKey(const Key('statusFilter')));
+      await tapAndSettle(
+        tester,
+        find.widgetWithText(PopupMenuItem<String>, 'Disconnected'),
+      );
+
+      await tapAndSettle(tester, find.byKey(export));
+
+      expect(copied.single.split('\n'), hasLength(2));
+      expect(copied.single, contains('Storage door'));
+    });
+
+    testWidgets('exports only what the latest data allows', (tester) async {
+      final copied = fakeClipboard(tester);
+      final gateway = FakeIdentityGateway();
+      await launchApp(tester, gateway: gateway);
+      await signIn(tester);
+      await openTab(tester, 'Sensors');
+      gateway.records = {
+        RecordCollection.sensors: [sensor('9', 'Only probe')],
+      };
+      await tester.pump(const Duration(seconds: 15));
+      await tester.pumpAndSettle();
+
+      await tapAndSettle(tester, find.byKey(export));
+
+      expect(copied.single, contains('Only probe'));
+      expect(copied.single, isNot(contains('Freezer probe')));
+    });
+
+    testWidgets('exports the list that is shown, in Spanish too', (
+      tester,
+    ) async {
+      final copied = fakeClipboard(tester);
+      await launchApp(tester);
+      await signIn(tester);
+      await openTab(tester, 'Equipment');
+      await tapAndSettle(tester, find.byTooltip('Cambiar a español'));
+      await tapAndSettle(
+        tester,
+        find.widgetWithText(OutlinedButton, 'Historial de mantenimiento'),
+      );
+
+      await tapAndSettle(tester, find.text('Exportar CSV'));
+
+      expect(copied.single, contains('"Calibration"'));
+      expect(copied.single, isNot(contains('Reagent Freezer')));
+      expect(
+        find.text('CSV copiado al portapapeles. Registros: 1'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('says when the clipboard rejects it', (tester) async {
+      fakeClipboard(tester, fails: true);
+      await openSensors(tester);
+
+      await tapAndSettle(tester, find.byKey(export));
+
+      expect(find.text('The CSV could not be copied.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('is not offered on the dashboard', (tester) async {
+      await launchApp(tester);
+      await signIn(tester);
+
+      expect(find.byKey(export), findsNothing);
+    });
   });
 }

@@ -1,10 +1,12 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../app/app_state.dart';
 import '../../app/app_theme.dart';
 import '../domain/data_record.dart';
+import '../domain/records_csv.dart';
 import '../domain/workspace.dart';
 import '../widgets/safelab_widgets.dart';
 import 'collection_view.dart';
@@ -61,6 +63,29 @@ class _RecordsScreenState extends State<RecordsScreen> {
       _search.clear();
     });
     widget.onChangeList();
+  }
+
+  /// Copies the CSV, since sharing a file would need native code.
+  Future<void> _export(List<DataRecord> all, List<DataRecord> shown) async {
+    final t = widget.state.t;
+    final messenger = ScaffoldMessenger.of(context);
+    var message = t(
+      'CSV copied to the clipboard. Records: ${shown.length}',
+      'CSV copiado al portapapeles. Registros: ${shown.length}',
+    );
+    try {
+      await Clipboard.setData(
+        ClipboardData(
+          text: recordsCsv(all: all, shown: shown),
+        ),
+      );
+    } on PlatformException {
+      message = t('The CSV could not be copied.', 'No se pudo copiar el CSV.');
+    }
+    if (!mounted) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -129,6 +154,15 @@ class _RecordsScreenState extends State<RecordsScreen> {
           view: view,
           records: matches,
           onOpenRecord: (record) => widget.onOpenRecord(view, record),
+        ),
+        const SizedBox(height: 8),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: OutlinedButton(
+            key: const Key('exportCsv'),
+            onPressed: () => _export(all, matches),
+            child: Text(state.t('Export CSV', 'Exportar CSV')),
+          ),
         ),
       ],
     );

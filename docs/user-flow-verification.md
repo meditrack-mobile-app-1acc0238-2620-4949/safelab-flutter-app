@@ -17,8 +17,8 @@ con datos simulados. Las acciones de los demás flujos están pendientes.
 | UF-02 Atender alerta | Las acciones dependen del permiso y del estado. Las capturas muestran un botón "Refresh data" que no existe. | Pendiente. |
 | UF-03 Incidente | Investigar y resolver requieren `incidents.resolve`. Mismo botón en las capturas. | Pendiente. |
 | UF-04 Límites de sensor | "Configure / reading" valida el rango; una lectura de texto debe borrarse o reemplazarse por un número. Los límites son por sensor, no por equipo (US25). Mismo botón en las capturas. | Pendiente. |
-| UF-05 Monitoreo | No hay botón de actualización: se actualiza al navegar, al volver a la app y cada 15 s; ante un fallo permite reintentar desde el aviso. El texto y las capturas presentan "Refresh data". | Implementado. En emulador, conteos, lista y detalle coincidieron con Android; el resto falta probarlo contra la API. |
-| UF-06 Buscar equipo | Coincide la búsqueda y "No matching records". Las capturas muestran además "Refresh data", que no existe, y "Actions", "Export CSV" y "Record maintenance", que dependen de acciones. | Búsqueda y detalle implementados. En emulador, el total de resultados coincidió con Android; el resto falta probarlo contra la API. Acciones, exportación y registro pendientes. |
+| UF-05 Monitoreo | No hay botón de actualización: se actualiza al navegar, al volver a la app y cada 15 s; ante un fallo permite reintentar desde el aviso. El texto y las capturas presentan "Refresh data". | Implementado. En emulador, conteos, lista y detalle coincidieron con Android y la app se actualizó al volver a ella; el resto falta probarlo contra la API. |
+| UF-06 Buscar equipo | Coincide la búsqueda y "No matching records". Las capturas muestran además "Refresh data", que no existe, y "Export CSV", "Actions" y "Record maintenance"; las dos últimas modifican datos. | Búsqueda, detalle y exportación a CSV implementados. En emulador, el total de resultados coincidió con Android; la exportación se detalla abajo y el resto falta probarlo contra la API. Acciones y registro pendientes. |
 | UF-07 Registrar equipo | El alta está en Más › Sedes y activos, no en Equipos. "Description or notes" se guarda como ubicación. El mensaje de validación permanece hasta el siguiente guardado. | Pendiente. |
 
 ## UF-01 paso a paso
@@ -56,6 +56,7 @@ perfil y a cerrar sesión.
 | Escribir un término en el buscador | Filtra al escribir, sin distinguir mayúsculas, en todos los campos del registro y sus nombres, como en Android. |
 | Con coincidencias: lista filtrada y detalle | Igual, con el número de registros. |
 | Sin coincidencias: mensaje y cambiar el término | "No matching records"; al cambiar el término vuelve la lista. |
+| "Export CSV", visible en las capturas | Copia al portapapeles los registros que se muestran y lo indica. |
 
 ## Pruebas en emulador de Android
 
@@ -83,12 +84,22 @@ comparando con la app Android:
 - UF-05: los conteos, la lista y el detalle coincidieron.
 - UF-06: el total de resultados de la búsqueda coincidió.
 
+### Exportación a CSV y actualización
+
+Realizadas el 2026-11-30 con una cuenta real de **técnico de laboratorio**:
+
+- Export CSV: el encabezado y las filas coincidieron con los del CSV de la app
+  Android.
+- La app actualizó los datos al volver a ella.
+
 ### Sin probar contra la API
 
-La actualización automática, el fallo de red con reintento, el regreso desde
-segundo plano, la búsqueda sin coincidencias, el filtro de estado, el vencimiento
-de la sesión, los cambios de permisos y la cuenta pendiente de activación solo los
-cubren las pruebas automáticas, con datos simulados. La lectura de datos no se ha
+La actualización al navegar y cada 15 s, el fallo de red con reintento, la
+búsqueda sin coincidencias, el filtro de estado, el vencimiento de la sesión, los
+cambios de permisos y la cuenta pendiente de activación solo los cubren las pruebas
+automáticas, con datos simulados. Lo mismo ocurre con la exportación junto a la
+búsqueda y al filtro y con el apóstrofo ante posibles fórmulas. **El CSV no se ha
+pegado en ninguna hoja de cálculo.** La lectura de datos y la exportación no se han
 probado con otros roles. Tampoco se ha probado en un celular físico.
 
 ## Diferencias intencionales con Android
@@ -112,11 +123,20 @@ probado con otros roles. Tampoco se ha probado en un celular físico.
 | Opciones del filtro de estado | valor del servidor | mismo nombre que la etiqueta, en el idioma de la app | un solo idioma |
 | Color del texto de las etiquetas de estado | el mismo tono del fondo | tono más oscuro o más claro según el tema | contraste mínimo 4.5:1 |
 | Error al actualizar dentro de una lista | además del aviso, un texto técnico en la lista | solo el aviso con reintento | un único mensaje traducido |
+| Exportar CSV | abre la hoja para compartir | copia al portapapeles y lo indica | sin dependencias ni código nativo propio |
+| Campos excluidos del CSV | contraseña y token | también `resourceIds` y `facilityIds`, y los privados dentro de objetos anidados | exportar solo lo que se puede ver |
+| Textos del CSV que parecen fórmulas | se copian tal cual | se les antepone un apóstrofo, también tras espacios, caracteres de control o invisibles, y tras un tabulador o salto de línea; los números, incluidos los negativos, no cambian | evitar que una hoja de cálculo los ejecute |
+
+## Portapapeles y cierre de sesión
+
+El CSV copiado **permanece en el portapapeles del dispositivo después de cerrar
+sesión** o de cerrar la app. Otras apps pueden leerlo hasta que se copie otra cosa
+o el sistema lo borre. La app no vacía el portapapeles.
 
 ## Pendiente
 
 - Probar contra la API lo indicado en "Sin probar contra la API".
-- Datos sin conexión, acciones, altas, edición, borrado y exportación a CSV.
+- Datos sin conexión, acciones, altas, edición y borrado.
 - Registro, edición del perfil, usuarios, suscripción y consola de plataforma.
 - Probar con cuentas reales los demás roles.
 - Probar los flujos en un dispositivo físico.

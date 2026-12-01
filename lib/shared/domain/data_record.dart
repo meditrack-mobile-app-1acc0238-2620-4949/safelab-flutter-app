@@ -1,3 +1,6 @@
+/// Fields of a record that are never shown nor exported.
+const privateFields = {'password', 'token', 'resourceIds', 'facilityIds'};
+
 /// A business record as the server sends it.
 ///
 /// Every field is kept, in the order received, because the detail of a record
