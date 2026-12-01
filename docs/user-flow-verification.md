@@ -7,17 +7,18 @@ columna de estado indica qué se ha comprobado en la app Flutter.
 
 ## Estado por flujo
 
-Solo UF-01 está conectado a la API. Las demás secciones avisan de que aún no
-están disponibles.
+UF-01 y la lectura de datos (UF-05 y UF-06) están conectados a la API. Lo probado
+en emulador se detalla más abajo; el resto solo lo cubren las pruebas automáticas
+con datos simulados. Las acciones de los demás flujos están pendientes.
 
 | Flujo | Código Android frente al informe | Estado en Flutter |
 |---|---|---|
-| UF-01 Inicio de sesión | Admite correo **o usuario**; el informe menciona solo correo. Los errores de red se muestran traducidos; la captura muestra el error técnico. | Implementado. Probado en emulador de Android contra la API con dos roles (ver abajo); falta probarlo en un celular físico. El panel principal aún no muestra indicadores. |
+| UF-01 Inicio de sesión | Admite correo **o usuario**; el informe menciona solo correo. Los errores de red se muestran traducidos; la captura muestra el error técnico. | Implementado. Probado en emulador de Android contra la API con dos roles (ver abajo); falta probarlo en un celular físico. |
 | UF-02 Atender alerta | Las acciones dependen del permiso y del estado. Las capturas muestran un botón "Refresh data" que no existe. | Pendiente. |
 | UF-03 Incidente | Investigar y resolver requieren `incidents.resolve`. Mismo botón en las capturas. | Pendiente. |
 | UF-04 Límites de sensor | "Configure / reading" valida el rango; una lectura de texto debe borrarse o reemplazarse por un número. Los límites son por sensor, no por equipo (US25). Mismo botón en las capturas. | Pendiente. |
-| UF-05 Monitoreo | No hay botón de actualización: se actualiza al navegar, al volver a la app y cada 15 s; ante un fallo permite reintentar desde el aviso. El texto y las capturas presentan "Refresh data". | Pendiente. |
-| UF-06 Buscar equipo | Coincide la búsqueda y "No matching records". Mismo botón en las capturas. | Pendiente. |
+| UF-05 Monitoreo | No hay botón de actualización: se actualiza al navegar, al volver a la app y cada 15 s; ante un fallo permite reintentar desde el aviso. El texto y las capturas presentan "Refresh data". | Implementado. En emulador, conteos, lista y detalle coincidieron con Android; el resto falta probarlo contra la API. |
+| UF-06 Buscar equipo | Coincide la búsqueda y "No matching records". Las capturas muestran además "Refresh data", que no existe, y "Actions", "Export CSV" y "Record maintenance", que dependen de acciones. | Búsqueda y detalle implementados. En emulador, el total de resultados coincidió con Android; el resto falta probarlo contra la API. Acciones, exportación y registro pendientes. |
 | UF-07 Registrar equipo | El alta está en Más › Sedes y activos, no en Equipos. "Description or notes" se guarda como ubicación. El mensaje de validación permanece hasta el siguiente guardado. | Pendiente. |
 
 ## UF-01 paso a paso
@@ -25,7 +26,7 @@ están disponibles.
 | Paso del informe | En Flutter |
 |---|---|
 | Abrir la app, escribir correo y contraseña y pulsar "Sign in" | Igual; el campo admite correo o usuario. |
-| Camino correcto: panel principal con indicadores del laboratorio | Llega al panel principal con el nombre de la empresa. **Sin indicadores todavía.** |
+| Camino correcto: panel principal con indicadores del laboratorio | Panel principal con el nombre de la empresa, los cinco indicadores, accesos rápidos y las últimas alertas. |
 | Servidor no disponible: mensaje de conexión y reintento | Mensaje traducido; se conservan los campos y se puede reintentar. |
 | Credenciales inválidas: mensaje junto al formulario y se conserva el correo | Igual; también se conserva la contraseña, como en Android. El mensaje se borra al escribir. |
 
@@ -36,7 +37,29 @@ responde HTTP 400) y administrador de plataforma, que no llega al panel de un
 laboratorio. En Flutter ese administrador ve por ahora un aviso, con acceso a su
 perfil y a cerrar sesión.
 
+## UF-05 paso a paso
+
+| Paso del informe | En Flutter |
+|---|---|
+| Abrir "Sensors" | Lista de sensores con código, lectura y estado. |
+| Pulsar "Refresh data" | No existe el botón, como en el código de Android: se actualiza al navegar, al volver a la app y cada 15 s. |
+| Abrir el detalle de un sensor | Diálogo con sus campos, que se actualiza mientras está abierto. |
+| Sensor conectado y en rango: "Normal" | Etiqueta "Normal". |
+| Error de red: se conservan los datos y se puede reintentar | Aviso "Sync failed — retry" con el motivo. El informe muestra el error técnico. |
+| Sensor desconectado o fuera de rango | Etiquetas "Disconnected" y "Out-of-range", en gris como en Android. Las acciones de UF-02 están pendientes. |
+
+## UF-06 paso a paso
+
+| Paso del informe | En Flutter |
+|---|---|
+| Abrir la lista de equipos | Pestaña "Equipment" (con permiso de mantenimiento) o Más › Sedes y activos › Activos. |
+| Escribir un término en el buscador | Filtra al escribir, sin distinguir mayúsculas, en todos los campos del registro y sus nombres, como en Android. |
+| Con coincidencias: lista filtrada y detalle | Igual, con el número de registros. |
+| Sin coincidencias: mensaje y cambiar el término | "No matching records"; al cambiar el término vuelve la lista. |
+
 ## Pruebas en emulador de Android
+
+### Sesión y navegación
 
 Realizadas el 2026-11-30 sobre la fase de sesión y navegación, con cuentas reales
 de **coordinador bioclínico** y **técnico de laboratorio**. Funcionaron estos
@@ -52,9 +75,21 @@ casos:
 6. Cierre de sesión con el formulario vacío; al reabrir la app pide entrar y
    conserva tema e idioma.
 
-Los demás roles, la cuenta pendiente de activación y el vencimiento de la sesión
-no se han probado con la API; las pruebas automáticas los cubren con datos
-simulados. Tampoco se ha probado en un celular físico.
+### Lectura de datos
+
+Realizadas el 2026-11-30 con una cuenta real de **técnico de laboratorio**,
+comparando con la app Android:
+
+- UF-05: los conteos, la lista y el detalle coincidieron.
+- UF-06: el total de resultados de la búsqueda coincidió.
+
+### Sin probar contra la API
+
+La actualización automática, el fallo de red con reintento, el regreso desde
+segundo plano, la búsqueda sin coincidencias, el filtro de estado, el vencimiento
+de la sesión, los cambios de permisos y la cuenta pendiente de activación solo los
+cubren las pruebas automáticas, con datos simulados. La lectura de datos no se ha
+probado con otros roles. Tampoco se ha probado en un celular físico.
 
 ## Diferencias intencionales con Android
 
@@ -70,14 +105,18 @@ simulados. Tampoco se ha probado en un celular físico.
 | Copias de seguridad del sistema | permitidas | desactivadas | evitar copias de datos locales |
 | Contraseña en el inicio de sesión | siempre oculta | botón para mostrarla | evitar errores al escribir |
 | Barra inferior sin permisos de vista | muestra solo "Más" | se oculta | la barra de Material requiere dos destinos |
+| Sesión vencida o cuenta inactiva durante el uso | muestra el error de sincronización y sigue dentro | vuelve al inicio de sesión y explica el motivo | no mostrar datos de una sesión no válida |
+| Actualización al entrar | pide los datos otra vez justo después de iniciar sesión | la primera llega a los 15 s o al navegar | los datos acaban de cargarse |
+| Accesos rápidos y alertas recientes sin permiso | se muestran | se ocultan | no ofrecer destinos sin acceso |
+| Estados en español | algunos en inglés, como "out-of-range" o "disconnected" | traducidos | un solo idioma |
+| Opciones del filtro de estado | valor del servidor | mismo nombre que la etiqueta, en el idioma de la app | un solo idioma |
+| Color del texto de las etiquetas de estado | el mismo tono del fondo | tono más oscuro o más claro según el tema | contraste mínimo 4.5:1 |
+| Error al actualizar dentro de una lista | además del aviso, un texto técnico en la lista | solo el aviso con reintento | un único mensaje traducido |
 
 ## Pendiente
 
-- Contraste y traducción de las etiquetas de estado y tarjetas de métricas.
-- Conectar a la API el registro, la edición del perfil, la consola de plataforma
-  y el contenido de cada sección.
-- Volver a pedir los datos al navegar, al regresar a la app y cada 15 s. Hoy los
-  datos del usuario se cargan solo al iniciar sesión, así que un cambio de
-  permisos o una sesión vencida aún no se detectan durante el uso.
+- Probar contra la API lo indicado en "Sin probar contra la API".
+- Datos sin conexión, acciones, altas, edición, borrado y exportación a CSV.
+- Registro, edición del perfil, usuarios, suscripción y consola de plataforma.
 - Probar con cuentas reales los demás roles.
 - Probar los flujos en un dispositivo físico.

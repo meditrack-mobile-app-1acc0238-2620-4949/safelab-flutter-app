@@ -6,11 +6,14 @@ SafeLab is a laboratory cold-chain monitoring app. This repository is its Flutte
 
 - Sign-in with email or username against the SafeLab API, with messages for wrong credentials, inactive accounts and network failures.
 - Bottom navigation and More menu according to the effective permissions of the user.
+- Dashboard with the counts of the organization, shortcuts and the latest alerts.
+- Read-only lists and details of sensors, alerts, incidents, equipment, maintenance history, facilities, assets, compliance, remote devices, commands, reports and the audit trail, with search and status filter.
+- Automatic data updates while the app is in use.
 - Read-only profile.
 - Sign out.
 - Light and dark themes, in English and Spanish.
 
-The dashboard, sensors, alerts, equipment and the sections of More say that they are not available yet: they show no sample data. Registration, profile editing and the platform administrator console are also pending.
+Creating, editing and deleting records, actions on them, CSV export, offline data, registration, profile editing, user and subscription management and the platform administrator console are pending. Sections that are not available yet say so: the app shows no sample data.
 
 ## Running
 
@@ -30,14 +33,32 @@ The app uses the production API, `https://safelab-platform-api.onrender.com/api/
 - Signing out leaves the app at once and asks the server to revoke the token.
 - What each person sees comes from the permissions sent by the server, which checks them again on every request.
 
+## Data updates
+
+The app asks for `/integration/bootstrap` again when you move between screens or lists, when you return to the app, and every 15 seconds while it is in the foreground. There is never more than one request on its way, and none in the background or after signing out.
+
+- If an update fails, the data on screen stays and a message offers to retry. The next automatic update also clears it.
+- Each update brings the current permissions: tabs, sections and records that are no longer allowed disappear.
+- If the server no longer accepts the session (expired, or inactive account), the app returns to the sign-in screen and says why.
+
 ## Architecture
 
 ```
 lib/
   app/                # Composition, shared state, navigation and visual theme
-  identity_access/    # Session, REST adapter and sign-in screen
+  identity_access/    # Session, REST adapter, bootstrap reader and sign-in screen
   user_profiles/      # Profile screen
-  shared/             # Domain types, ports, HTTP and SQLite adapters, widgets
+  dashboard_insights/ # Dashboard screen
+  sensor_monitoring/  # One folder per bounded context: how its records are
+  alerts_incidents/   # listed and, where Android has them, its rules
+  facility_assets/
+  equipment_maintenance/
+  environmental_compliance/
+  remote_actuation/
+  reporting_analytics/
+  audit_traceability/
+  shared/             # Records, synchronization, ports, HTTP and SQLite
+                      # adapters, list and detail screens, widgets
 assets/               # SafeLab logo
 android/              # Android project
 web/                  # Web entrypoint of the earlier prototype (not supported)
@@ -56,11 +77,12 @@ The theme and the language are stored on the device (SQLite) and kept after rest
 
 The app uses only `StatelessWidget`, `StatefulWidget` and `setState`.
 
-- `SafeLabApp` (`lib/app/app.dart`) owns the shared state: one `SafeLabState` (`lib/app/app_state.dart`) with the signed-in user, the theme and the language.
+- `SafeLabApp` (`lib/app/app.dart`) owns the shared state: one `SafeLabState` (`lib/app/app_state.dart`) with the data of the signed-in user, the theme and the language.
 - `SafeLabState` is plain Dart and never changes. Each operation returns the next state, which `SafeLabApp` applies with `setState`.
 - Screens receive the state through their constructors and ask for changes through callbacks such as `onSignIn` or `onSignOut`.
-- State used by a single screen stays in that screen: the sign-in form, or the selected tab and open screens of `SafeLabShell`.
+- State used by a single screen stays in that screen: the sign-in form, the search and filter of a list, or the selected tab and open screens of `SafeLabShell`.
 - Session rules are plain Dart in `SessionService`, which holds the token and does not depend on Flutter.
+- `SyncController` is plain Dart too. It decides when to update and reports changes through a callback; `SafeLabShell` creates it, tells it when the app changes between foreground and background, and disposes it.
 
 ## Reference
 
