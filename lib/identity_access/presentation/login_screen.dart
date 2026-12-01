@@ -13,8 +13,12 @@ class LoginScreen extends StatefulWidget {
     required this.onSignIn,
     required this.onToggleTheme,
     required this.onToggleLanguage,
+    this.initialFailure,
   });
   final SafeLabState state;
+
+  /// Why the previous session ended, shown until the user types.
+  final Object? initialFailure;
 
   /// Completes when signed in, and fails if the sign-in is not possible.
   final Future<void> Function(String identifier, String password) onSignIn;
@@ -32,7 +36,7 @@ class _LoginScreenState extends State<LoginScreen> {
   bool signingIn = false;
 
   /// Kept as an error, so that its text follows the language.
-  Object? failure;
+  late Object? failure = widget.initialFailure;
 
   @override
   void dispose() {

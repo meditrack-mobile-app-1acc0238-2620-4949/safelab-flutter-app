@@ -1,5 +1,5 @@
 import '../../shared/application/api_exception.dart';
-import '../../shared/domain/session_user.dart';
+import '../../shared/domain/workspace.dart';
 import 'identity_gateway.dart';
 
 enum SignInRejection { invalidCredentials, accountNotActive }
@@ -17,9 +17,9 @@ sealed class SessionRefresh {
 }
 
 final class SessionRefreshed extends SessionRefresh {
-  const SessionRefreshed(this.user);
+  const SessionRefreshed(this.workspace);
 
-  final SessionUser user;
+  final Workspace workspace;
 }
 
 /// The server no longer accepts the session, which has been closed.
@@ -48,20 +48,21 @@ class SessionService {
   /// `null` while signed out.
   String? get accessToken => _accessToken;
 
-  /// Signs in and loads the user. The session starts only if both succeed.
+  /// Signs in and loads the workspace. The session starts only if both
+  /// succeed.
   ///
   /// Returns `null` if a later sign-in or sign-out made this attempt obsolete.
   /// Throws [SignInRejected] if the credentials are not accepted, and any other
   /// failure as it happens.
-  Future<SessionUser?> signIn(String identifier, String password) async {
+  Future<Workspace?> signIn(String identifier, String password) async {
     final revision = ++_revision;
     _accessToken = null;
     final token = await _login(identifier.trim(), password);
     if (revision != _revision) return null;
-    final user = await _gateway.loadUser(token);
+    final workspace = await _gateway.loadWorkspace(token);
     if (revision != _revision) return null;
     _accessToken = token;
-    return user;
+    return workspace;
   }
 
   /// Closes the session at once, without waiting for the network, and then asks
@@ -76,7 +77,8 @@ class SessionService {
     }
   }
 
-  /// Loads the user of the active session again.
+  /// Loads the workspace of the active session again, which brings changes of
+  /// data and of permissions.
   ///
   /// Closes the session if the server no longer accepts it. Other failures are
   /// thrown and keep the session.
@@ -85,9 +87,9 @@ class SessionService {
     final revision = _revision;
     if (token == null) return const SessionRefreshDiscarded();
     try {
-      final user = await _gateway.loadUser(token);
+      final workspace = await _gateway.loadWorkspace(token);
       if (revision != _revision) return const SessionRefreshDiscarded();
-      return SessionRefreshed(user);
+      return SessionRefreshed(workspace);
     } on Exception catch (error) {
       if (revision != _revision) return const SessionRefreshDiscarded();
       if (error is ApiHttpException && _endsSession(error)) {

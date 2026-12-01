@@ -1,6 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../dashboard_insights/presentation/dashboard_screen.dart';
+import '../shared/application/sync_controller.dart';
+import '../shared/domain/data_record.dart';
 import '../shared/domain/session_user.dart';
+import '../shared/domain/workspace.dart';
+import '../shared/presentation/collection_view.dart';
+import '../shared/presentation/record_detail_dialog.dart';
+import '../shared/presentation/records_screen.dart';
 import '../shared/widgets/safelab_widgets.dart';
 import '../user_profiles/presentation/profile_screen.dart';
 import 'app_state.dart';
@@ -9,20 +16,25 @@ import 'appearance_controls.dart';
 import 'destinations.dart';
 import 'more_screen.dart';
 import 'pending_screens.dart';
+import 'sync_banner.dart';
 
-/// Frame of the signed-in app: top bar, bottom bar and a nested `Navigator`
-/// with the open screens.
+/// Frame of the signed-in app: top bar, bottom bar and the open screens. It
+/// keeps the data up to date while it is on screen.
 class SafeLabShell extends StatefulWidget {
   const SafeLabShell({
     super.key,
     required this.state,
-    required this.user,
+    required this.workspace,
+    required this.onRefresh,
     required this.onToggleTheme,
     required this.onToggleLanguage,
     required this.onSignOut,
   });
   final SafeLabState state;
-  final SessionUser user;
+  final Workspace workspace;
+
+  /// Loads the data of the session again.
+  final Future<void> Function() onRefresh;
   final VoidCallback onToggleTheme;
   final VoidCallback onToggleLanguage;
   final VoidCallback onSignOut;
@@ -31,18 +43,93 @@ class SafeLabShell extends StatefulWidget {
   State<SafeLabShell> createState() => _SafeLabShellState();
 }
 
-class _SafeLabShellState extends State<SafeLabShell> {
+class _SafeLabShellState extends State<SafeLabShell>
+    with WidgetsBindingObserver {
+  static const _framePageKey = ValueKey('frame');
   static const _tabPageKey = ValueKey('tab');
   static const _profilePageKey = ValueKey('profile');
+
+  /// The frame and the record dialog above it.
+  final _frameNavigator = GlobalKey<NavigatorState>();
+
+  /// The screens between the bars, and the menus they open.
+  final _screenNavigator = GlobalKey<NavigatorState>();
+
+  /// Whether [_screenNavigator] has something to close.
+  bool _screenCanPop = false;
 
   MainTab _selectedTab = MainTab.home;
   MoreSection? _section;
   bool _profileOpen = false;
 
+  /// The record shown in a dialog. Its fields are read again on every build, so
+  /// that the dialog follows the latest data.
+  ({CollectionView view, String id})? _detail;
+
+  /// Lives as long as the shell, that is, as long as the session.
+  late final SyncController _sync;
+
+  @override
+  void initState() {
+    super.initState();
+    _sync = SyncController(
+      load: () => widget.onRefresh(),
+      onChanged: () {
+        if (mounted) setState(() {});
+      },
+    );
+    WidgetsBinding.instance.addObserver(this);
+    // The data was just loaded by the sign-in. If the app is not in use by now,
+    // the updates start when it returns.
+    if (_inUse(WidgetsBinding.instance.lifecycleState)) _sync.start();
+  }
+
+  /// Visible, even if something like a system dialog covers it.
+  static bool _inUse(AppLifecycleState? lifecycle) =>
+      lifecycle == null ||
+      lifecycle == AppLifecycleState.resumed ||
+      lifecycle == AppLifecycleState.inactive;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState lifecycle) {
+    if (lifecycle == AppLifecycleState.resumed) {
+      _sync.resume();
+    } else if (!_inUse(lifecycle)) {
+      _sync.pause();
+    }
+  }
+
+  /// Forgets what newer data no longer allows or contains.
+  @override
+  void didUpdateWidget(SafeLabShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_section != null && !sectionsFor(_user).contains(_section)) {
+      _section = null;
+    }
+    if (_detailRecord == null) _detail = null;
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _sync.dispose();
+    super.dispose();
+  }
+
+  SessionUser get _user => widget.workspace.user;
+
+  DataRecord? get _detailRecord {
+    final detail = _detail;
+    if (detail == null) return null;
+    for (final record in widget.workspace.of(detail.view.collection)) {
+      if (record.id == detail.id) return record;
+    }
+    return null;
+  }
+
   /// The platform console arrives later; meanwhile that role only has its
   /// profile and the way out.
-  List<MainTab> get _tabs =>
-      widget.user.isPlatformAdmin ? const [] : tabsFor(widget.user);
+  List<MainTab> get _tabs => _user.isPlatformAdmin ? const [] : tabsFor(_user);
 
   /// A tab without permission falls back to More, as in Android.
   MainTab get _tab =>
@@ -51,36 +138,71 @@ class _SafeLabShellState extends State<SafeLabShell> {
   bool get _hasOpenScreen => _profileOpen || _section != null;
 
   bool get _canGoBack =>
-      _hasOpenScreen || (_tab != MainTab.home && _tabs.contains(MainTab.home));
+      _screenCanPop ||
+      _detail != null ||
+      _hasOpenScreen ||
+      (_tab != MainTab.home && _tabs.contains(MainTab.home));
 
-  /// Closes the profile, then the section of More, then returns to Home.
-  void _goBack() => setState(() {
-    if (_profileOpen) {
-      _profileOpen = false;
-    } else if (_section != null) {
-      _section = null;
-    } else {
-      _selectedTab = MainTab.home;
+  /// Changes the open screens and, if they did change, loads the latest data.
+  void _navigate(VoidCallback change) {
+    final before = (_selectedTab, _section, _profileOpen);
+    setState(change);
+    if (before != (_selectedTab, _section, _profileOpen)) _sync.refresh();
+  }
+
+  /// Closes what is on top: the record, a menu, the profile or the section of
+  /// More, and then returns to Home.
+  void _goBack() {
+    for (final navigator in [_frameNavigator, _screenNavigator]) {
+      if (navigator.currentState?.canPop() ?? false) {
+        navigator.currentState!.pop();
+        return;
+      }
     }
-  });
+    _navigate(() => _selectedTab = MainTab.home);
+  }
 
-  void _selectTab(MainTab tab) => setState(() {
-    _selectedTab = tab;
-    _section = null;
-    _profileOpen = false;
-  });
+  /// Notices menus, which open and close without changing this state.
+  bool _onScreenNavigation(NavigationNotification _) {
+    final canPop = _screenNavigator.currentState?.canPop() ?? false;
+    if (canPop != _screenCanPop) setState(() => _screenCanPop = canPop);
+    return true;
+  }
 
-  void _openSection(MoreSection section) => setState(() {
-    _section = section;
-    _profileOpen = false;
-  });
+  /// A menu belongs to the screen that opened it.
+  void _closeMenus() => _screenNavigator.currentState?.popUntil(
+    (route) => route.settings is Page,
+  );
 
-  void _openProfile() => setState(() => _profileOpen = true);
+  void _selectTab(MainTab tab) {
+    _closeMenus();
+    _navigate(() {
+      _selectedTab = tab;
+      _section = null;
+      _profileOpen = false;
+    });
+  }
+
+  void _openSection(MoreSection section) {
+    _closeMenus();
+    _navigate(() {
+      _section = section;
+      _profileOpen = false;
+    });
+  }
+
+  void _openProfile() {
+    _closeMenus();
+    _navigate(() => _profileOpen = true);
+  }
+
+  void _openRecord(CollectionView view, DataRecord record) =>
+      setState(() => _detail = (view: view, id: record.id));
 
   String get _title {
     final t = widget.state.t;
     if (_profileOpen) return t('My profile', 'Mi perfil');
-    if (widget.user.isPlatformAdmin) {
+    if (_user.isPlatformAdmin) {
       return t('Platform console', 'Consola de plataforma');
     }
     final section = _section;
@@ -92,35 +214,42 @@ class _SafeLabShellState extends State<SafeLabShell> {
   /// Content of the selected tab, under any open screen.
   Widget get _tabScreen {
     final state = widget.state;
-    final user = widget.user;
-    if (user.isPlatformAdmin) {
+    if (_user.isPlatformAdmin) {
       return PlatformPendingScreen(state: state, onSignOut: widget.onSignOut);
     }
+    VoidCallback? open(MainTab tab) =>
+        _tabs.contains(tab) ? () => _selectTab(tab) : null;
     return switch (_tab) {
-      MainTab.home => PendingScreen(
+      MainTab.home => DashboardScreen(
         state: state,
-        title: state.t('Dashboard', 'Panel principal'),
-        subtitle: user.organizationName,
+        workspace: widget.workspace,
+        onOpenRecord: _openRecord,
+        onOpenSensors: open(MainTab.sensors),
+        onOpenAlerts: open(MainTab.alerts),
       ),
       MainTab.more => MoreScreen(
         state: state,
-        user: user,
+        user: _user,
         onOpenSection: _openSection,
         onOpenProfile: _openProfile,
         onSignOut: widget.onSignOut,
       ),
-      final tab => PendingScreen(
-        state: state,
-        title: state.t(tab.en, tab.es),
-        subtitle: user.organizationName,
-      ),
+      final tab => _records(tab.views),
     };
   }
+
+  Widget _records(List<CollectionView> views) => RecordsScreen(
+    state: widget.state,
+    workspace: widget.workspace,
+    views: views,
+    onOpenRecord: _openRecord,
+    onChangeList: _sync.refresh,
+  );
 
   /// Screens from bottom to top: the tab, a section of More and the profile.
   List<Page<void>> get _pages {
     final state = widget.state;
-    final user = widget.user;
+    final user = _user;
     final section = _section;
     return [
       MaterialPage(
@@ -132,11 +261,13 @@ class _SafeLabShellState extends State<SafeLabShell> {
         MaterialPage(
           key: ValueKey(section),
           child: _PageSurface(
-            child: PendingScreen(
-              state: state,
-              title: state.t(section.titleEn, section.titleEs),
-              subtitle: user.organizationName,
-            ),
+            child: section.views.isEmpty
+                ? PendingScreen(
+                    state: state,
+                    title: state.t(section.titleEn, section.titleEs),
+                    subtitle: user.organizationName,
+                  )
+                : _records(section.views),
           ),
         ),
       if (_profileOpen)
@@ -159,9 +290,11 @@ class _SafeLabShellState extends State<SafeLabShell> {
   void _forgetPage(Page<Object?> page) {
     final section = _section;
     if (page.key == _profilePageKey && _profileOpen) {
-      setState(() => _profileOpen = false);
+      _navigate(() => _profileOpen = false);
     } else if (section != null && page.key == ValueKey(section)) {
-      setState(() => _section = null);
+      _navigate(() => _section = null);
+    } else if (page is _DialogPage) {
+      setState(() => _detail = null);
     }
   }
 
@@ -176,94 +309,137 @@ class _SafeLabShellState extends State<SafeLabShell> {
   @override
   Widget build(BuildContext context) {
     final state = widget.state;
-    final tabs = _tabs;
+    final detail = _detail;
+    final record = _detailRecord;
     // The system back button follows the same order as the one in the top bar.
+    // This PopScope is the only one that decides what it does, so the reports of
+    // the nested navigators stop here instead of reaching Android.
     return PopScope(
       canPop: !_canGoBack,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _goBack();
       },
-      child: Scaffold(
-        appBar: AppBar(
-          toolbarHeight: 72,
-          leadingWidth: 62,
-          leading: _hasOpenScreen
-              ? IconButton(
-                  onPressed: _goBack,
-                  icon: Icon(Icons.arrow_back, color: accentColor(context)),
-                  tooltip: state.t('Back', 'Volver'),
-                )
-              : const Padding(
-                  padding: EdgeInsets.only(left: 15, top: 12, bottom: 12),
-                  child: BrandLogo(size: 42),
-                ),
-          titleSpacing: 6,
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'SafeLab',
-                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 19),
-              ),
-              Text(
-                _title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: mutedColor(context),
-                  fontWeight: FontWeight.w500,
+      child: NotificationListener<NavigationNotification>(
+        onNotification: (_) => true,
+        // The record dialog covers the whole frame, bars included.
+        child: Navigator(
+          key: _frameNavigator,
+          pages: [
+            MaterialPage(key: _framePageKey, child: _frame(context)),
+            if (detail != null && record != null)
+              _DialogPage(
+                key: ValueKey((detail.view.collection, detail.id)),
+                child: RecordDetailDialog(
+                  state: state,
+                  view: detail.view,
+                  record: record,
                 ),
               ),
-            ],
-          ),
-          actions: [
-            ThemeToggleButton(state: state, onPressed: widget.onToggleTheme),
-            LanguageToggleButton(
-              state: state,
-              onPressed: widget.onToggleLanguage,
+          ],
+          onDidRemovePage: _forgetPage,
+        ),
+      ),
+    );
+  }
+
+  Widget _frame(BuildContext context) {
+    final state = widget.state;
+    final tabs = _tabs;
+    final syncError = _sync.error;
+    return Scaffold(
+      appBar: AppBar(
+        toolbarHeight: 72,
+        leadingWidth: 62,
+        leading: _hasOpenScreen
+            ? IconButton(
+                onPressed: _goBack,
+                icon: Icon(Icons.arrow_back, color: accentColor(context)),
+                tooltip: state.t('Back', 'Volver'),
+              )
+            : const Padding(
+                padding: EdgeInsets.only(left: 15, top: 12, bottom: 12),
+                child: BrandLogo(size: 42),
+              ),
+        titleSpacing: 6,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'SafeLab',
+              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 19),
             ),
-            IconButton(
-              onPressed: _openProfile,
-              tooltip: state.t('Open my profile', 'Abrir mi perfil'),
-              icon: CircleAvatar(
-                radius: 17,
-                backgroundColor: SafeLabPalette.blue,
-                child: Text(
-                  widget.user.initials,
-                  textScaler: TextScaler.noScaling,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w900,
-                    fontSize: 12,
-                  ),
-                ),
+            Text(
+              _title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                color: mutedColor(context),
+                fontWeight: FontWeight.w500,
               ),
             ),
-            const SizedBox(width: 6),
           ],
         ),
-        // The PopScope above is the only one that decides what the system back
-        // button does, so the nested navigator does not report to Android.
-        body: NotificationListener<NavigationNotification>(
-          onNotification: (_) => true,
-          child: Navigator(pages: _pages, onDidRemovePage: _forgetPage),
-        ),
-        // A bar needs at least two destinations.
-        bottomNavigationBar: tabs.length < 2
-            ? null
-            : NavigationBar(
-                selectedIndex: tabs.indexOf(_tab),
-                onDestinationSelected: (index) => _selectTab(tabs[index]),
-                destinations: [
-                  for (final tab in tabs)
-                    NavigationDestination(
-                      icon: Icon(_iconOf(tab)),
-                      label: state.t(tab.en, tab.es),
-                    ),
-                ],
+        actions: [
+          ThemeToggleButton(state: state, onPressed: widget.onToggleTheme),
+          LanguageToggleButton(
+            state: state,
+            onPressed: widget.onToggleLanguage,
+          ),
+          IconButton(
+            onPressed: _openProfile,
+            tooltip: state.t('Open my profile', 'Abrir mi perfil'),
+            icon: CircleAvatar(
+              radius: 17,
+              backgroundColor: SafeLabPalette.blue,
+              child: Text(
+                _user.initials,
+                textScaler: TextScaler.noScaling,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 12,
+                ),
               ),
+            ),
+          ),
+          const SizedBox(width: 6),
+        ],
       ),
+      body: Column(
+        children: [
+          if (_sync.showsProgress)
+            LinearProgressIndicator(
+              semanticsLabel: state.t('Updating data', 'Actualizando datos'),
+            ),
+          if (syncError != null)
+            SyncBanner(state: state, error: syncError, onRetry: _sync.refresh),
+          Expanded(
+            child: NotificationListener<NavigationNotification>(
+              onNotification: _onScreenNavigation,
+              child: Navigator(
+                key: _screenNavigator,
+                pages: _pages,
+                onDidRemovePage: _forgetPage,
+              ),
+            ),
+          ),
+        ],
+      ),
+      // A bar needs at least two destinations.
+      bottomNavigationBar: tabs.length < 2
+          ? null
+          : NavigationBar(
+              selectedIndex: tabs.indexOf(_tab),
+              onDestinationSelected: (index) => _selectTab(tabs[index]),
+              destinations: [
+                for (final tab in tabs)
+                  NavigationDestination(
+                    icon: Icon(_iconOf(tab)),
+                    label: state.t(tab.en, tab.es),
+                  ),
+              ],
+            ),
     );
   }
 }
@@ -276,4 +452,20 @@ class _PageSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       Material(color: Theme.of(context).scaffoldBackgroundColor, child: child);
+}
+
+/// A dialog that is part of the pages of a navigator, so that it is rebuilt with
+/// the latest data and closed when its record disappears.
+class _DialogPage extends Page<void> {
+  const _DialogPage({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Route<void> createRoute(BuildContext context) => DialogRoute<void>(
+    context: context,
+    settings: this,
+    // Read from the route, which receives each new version of the page.
+    builder: (context) =>
+        (ModalRoute.settingsOf(context)! as _DialogPage).child,
+  );
 }

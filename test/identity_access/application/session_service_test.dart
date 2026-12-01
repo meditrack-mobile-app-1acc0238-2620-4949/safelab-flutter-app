@@ -5,6 +5,7 @@ import 'package:safelab_flutter_app/identity_access/application/session_service.
 import 'package:safelab_flutter_app/shared/application/api_exception.dart';
 
 import '../../support/fake_identity_gateway.dart';
+import '../../support/test_users.dart';
 
 ApiHttpException _http(int status, [String? code]) =>
     ApiHttpException(status: status, message: 'server detail', code: code);
@@ -23,9 +24,9 @@ void main() {
 
   group('sign-in', () {
     test('keeps the token once the user is loaded', () async {
-      final user = await session.signIn('  ana@example.test ', 'password');
+      final workspace = await session.signIn('  ana@example.test ', 'password');
 
-      expect(user, same(gateway.user));
+      expect(workspace?.user, same(gateway.user));
       expect(session.accessToken, 'token-1');
       expect(gateway.calls, ['login ana@example.test', 'load token-1']);
     });
@@ -126,8 +127,12 @@ void main() {
   group('refresh', () {
     setUp(() => session.signIn('ana', 'password'));
 
-    test('loads the user of the session again', () async {
-      expect(await session.refresh(), isA<SessionRefreshed>());
+    test('loads the workspace of the session again', () async {
+      gateway.user = testUser(role: 'labTechnician');
+
+      final result = await session.refresh();
+
+      expect((result as SessionRefreshed).workspace.user.role, 'labTechnician');
       expect(gateway.calls.last, 'load token-1');
     });
 

@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safelab_flutter_app/app/app_state.dart';
 
-import '../support/test_users.dart';
+import '../support/test_data.dart';
 
 void main() {
   const initial = SafeLabState();
@@ -24,7 +24,7 @@ void main() {
   });
 
   test('signing in and out keeps the preferences', () {
-    final signedIn = initial.withThemeToggled().signedInAs(testUser());
+    final signedIn = initial.withThemeToggled().signedInWith(testWorkspace());
 
     expect(signedIn.user?.id, 'user-test');
     expect(signedIn.signedOut().user, isNull);
