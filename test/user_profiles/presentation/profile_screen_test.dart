@@ -14,7 +14,7 @@ void main() {
     await tapAndSettle(tester, find.byTooltip('Open my profile'));
   }
 
-  testWidgets('shows the data of the server, without editing', (tester) async {
+  testWidgets('shows the data of the server', (tester) async {
     await openProfile(tester, 'labTechnician');
 
     expect(find.text('Ana M. Rojas T.'), findsOneWidget);
@@ -24,7 +24,7 @@ void main() {
     expect(find.text('Test Laboratory'), findsOneWidget);
     // Age, city and job title are not filled in.
     expect(find.text('—'), findsNWidgets(3));
-    expect(find.text('Edit'), findsNothing);
+    expect(find.text('Edit'), findsOneWidget);
     expect(find.text('Subscription & billing'), findsNothing);
   });
 

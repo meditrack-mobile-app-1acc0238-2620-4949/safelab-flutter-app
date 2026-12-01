@@ -10,7 +10,8 @@ const _good = {
 };
 const _caution = {
   'pending', 'scheduled', 'upcoming', 'in progress', 'acknowledged',
-  'maintenance', 'offline', 'warning', //
+  'maintenance', 'offline', 'warning', 'pending_email_verification',
+  'pending_corporate_verification', //
 };
 const _critical = {
   'critical', 'violation', 'open', 'suspended', 'blocked', 'overdue',
@@ -68,6 +69,16 @@ String statusLabel(String value, Translate t) => switch (value.toLowerCase()) {
   'paused' => t('Paused', 'En pausa'),
   'completed-simulated' => t('Completed-simulated', 'Completado (simulado)'),
   'escalated' => t('Escalated', 'Escalado'),
+  'used' => t('Used', 'Usada'),
+  'expired' => t('Expired', 'Vencida'),
+  'pending_email_verification' => t(
+    'Pending email verification',
+    'Pendiente de verificar el correo',
+  ),
+  'pending_corporate_verification' => t(
+    'Pending company verification',
+    'Pendiente de verificar la empresa',
+  ),
   'confirmed-sample' => t('Confirmed-sample', 'Confirmado (muestra)'),
   'cancelled-sample' => t('Cancelled-sample', 'Cancelado (muestra)'),
   _ => value.isEmpty ? value : '${value[0].toUpperCase()}${value.substring(1)}',

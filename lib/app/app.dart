@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../identity_access/application/session_service.dart';
-import '../identity_access/presentation/login_screen.dart';
+import '../identity_access/presentation/auth_flow.dart';
 import '../shared/application/offline_data.dart';
 import '../shared/application/preferences_store.dart';
 import '../shared/domain/workspace.dart';
@@ -171,9 +171,10 @@ class _SafeLabAppState extends State<SafeLabApp> {
         );
       },
       home: workspace == null
-          ? LoginScreen(
+          ? AuthFlow(
               state: _state,
               onSignIn: _signIn,
+              registration: _services.registration,
               initialFailure: _state.sessionEnd,
               onToggleTheme: _toggleTheme,
               onToggleLanguage: _toggleLanguage,
