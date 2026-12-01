@@ -149,8 +149,9 @@ pegado en ninguna hoja de cálculo.** La lectura de datos y la exportación no s
 probado con otros roles. Tampoco se ha probado en un celular físico.
 
 Ninguna acción, alta, edición ni borrado se ha enviado a la API desde la app
-Flutter: las pruebas automáticas comprueban las rutas y los datos con un cliente
-simulado. La copia sin conexión tampoco se ha probado en un dispositivo; SQLite no
+Flutter, tampoco el registro, el perfil, las invitaciones, los permisos ni las
+asignaciones: las pruebas automáticas comprueban las rutas y los datos con un
+cliente simulado. La copia sin conexión tampoco se ha probado en un dispositivo; SQLite no
 se ejecuta en las pruebas automáticas, que usan una copia en memoria.
 
 ## Diferencias intencionales con Android
@@ -177,14 +178,12 @@ se ejecuta en las pruebas automáticas, que usan una copia en memoria.
 | Exportar CSV | abre la hoja para compartir | copia al portapapeles y lo indica | sin dependencias ni código nativo propio |
 | Campos excluidos del CSV | contraseña y token | también `resourceIds` y `facilityIds`, y los privados dentro de objetos anidados | exportar solo lo que se puede ver |
 | Textos del CSV que parecen fórmulas | se copian tal cual | se les antepone un apóstrofo, también tras espacios, caracteres de control o invisibles, y tras un tabulador o salto de línea; los números, incluidos los negativos, no cambian | evitar que una hoja de cálculo los ejecute |
-
 | Error de una acción | texto bajo la lista | aviso descartable bajo la barra superior, con el mensaje del servidor si rechaza la operación | no queda fuera de la vista |
 | Fallo de red al enviar una acción | mensaje de conexión | además, avisa que el cambio pudo guardarse | evitar repetirlo sin revisar |
 | Guardado sin poder actualizar la lista | muestra el error | "Guardado; no se pudo actualizar la lista" | repetir un alta duplicaría datos |
 | Acción rechazada | no actualiza los datos | los pide de nuevo | mostrar el estado actual |
 | Estados "escalated" y "completed-simulated" en español | como los escribe el servidor | "Escalado" y "Completado (simulado)" | un solo idioma |
 | Datos sin conexión | en el modo con API no guarda registros en el dispositivo | copia de solo lectura de sensores, equipos y alertas, con su fecha | consultar durante un corte |
-
 | Nombre de un equipo nuevo | exige que no esté vacío | exige de 3 a 120 caracteres, como la API | evitar un envío que se rechaza |
 | Descripción de un incidente | se envía sin revisar | exige de 8 a 500 caracteres, como la API | evitar un envío que se rechaza |
 | Alta rechazada | texto del error bajo el formulario | aviso superior con el mensaje del servidor; el formulario se conserva | un mensaje traducido |
@@ -192,6 +191,20 @@ se ejecuta en las pruebas automáticas, que usan una copia en memoria.
 | Editor sin conexión | permite intentar guardar | sigue abierto con "Save" desactivado | no perder lo escrito |
 | Estados en el editor de equipos | valor del servidor | nombre traducido | un solo idioma |
 | Confirmar un borrado | el diálogo espera la respuesta | se cierra; el progreso y el resultado se ven en la pantalla | un solo lugar para los avisos |
+
+| Términos y condiciones | no existen | se muestran al registrarse (borrador en español) y se exige aceptarlos | requisito de la entrega |
+| Cuenta creada | diálogo de cuenta pendiente | aviso en la pantalla de registro, con la referencia | el mismo contenido |
+| Registro enviado | permite salir mientras espera | no se puede salir hasta la respuesta | no perder la referencia |
+| Correo en el perfil | exige un proveedor conocido aunque no cambie | solo avisa si se cambia; nunca se envía | la API no admite cambiarlo |
+| Edad en el perfil | de 1 a 120 | de 18 a 120, como la API | evitar un envío que se rechaza |
+| Cargo vacío | se rellena con la clave del rol y se envía | se muestra y se envía vacío | no inventar datos |
+| Error al guardar el perfil | mensaje general de servidor no disponible | motivo del servidor o de la red | saber qué corregir |
+| Correo de una invitación | se envía sin revisar | se revisa el formato | evitar un envío que se rechaza |
+| Error al cancelar una invitación | no se muestra | se muestra y se actualizan los datos | saber qué pasó |
+| Salir con cambios de acceso sin guardar | pregunta con el botón de retroceso; al cambiar de pestaña se pierden | pregunta en ambos casos, también por asignaciones | no perder cambios |
+| Editor de acceso mientras guarda | permite seguir cambiando | los controles se desactivan | no confundir lo enviado |
+| Empresa sin suscripción | pantalla vacía | mensaje que lo indica | explicar el vacío |
+| Estados de usuarios e invitaciones en español | algunos como los escribe el servidor | traducidos | un solo idioma |
 
 ## Portapapeles y cierre de sesión
 
@@ -202,6 +215,7 @@ o el sistema lo borre. La app no vacía el portapapeles.
 ## Pendiente
 
 - Probar contra la API lo indicado en "Sin probar contra la API".
-- Registro, edición del perfil, usuarios, suscripción y consola de plataforma.
+- Consola de plataforma.
+- Aprobar los términos, completar sus datos y redactar su versión en inglés.
 - Probar con cuentas reales los demás roles.
 - Probar los flujos en un dispositivo físico.
