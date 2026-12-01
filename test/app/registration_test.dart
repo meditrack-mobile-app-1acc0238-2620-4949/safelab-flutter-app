@@ -75,7 +75,7 @@ void main() {
       find.text('Draft under review: this is not the final version.'),
       findsOneWidget,
     );
-    expect(find.textContaining('1. Qué es SafeLab'), findsOneWidget);
+    expect(find.textContaining('1. What SafeLab is'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 

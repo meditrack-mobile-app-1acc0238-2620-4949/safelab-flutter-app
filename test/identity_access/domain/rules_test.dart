@@ -108,10 +108,12 @@ void main() {
 
   test('the terms stay a draft while details are missing', () {
     // A final version cannot keep fields between square brackets.
-    expect(safeLabTerms.isDraft || safeLabTerms.placeholders.isEmpty, isTrue);
-    expect(safeLabTerms.sections, hasLength(12));
+    for (final terms in [spanishTerms, englishTerms]) {
+      expect(terms.isDraft || terms.placeholders.isEmpty, isTrue);
+    }
     expect(
       const Terms(
+        title: 'Terms',
         version: '1.0',
         date: '2026-12-01',
         isDraft: false,
@@ -122,6 +124,39 @@ void main() {
       ['[correo]'],
     );
   });
+
+  test(
+    'both languages have the same parts, references and missing details',
+    () {
+      List<int> paragraphs(Terms terms) => [
+        for (final section in terms.sections) section.paragraphs.length,
+      ];
+      List<String> numbers(Terms terms) => [
+        for (final section in terms.sections)
+          for (final paragraph in section.paragraphs)
+            for (final match in RegExp(r'\d+([.-]\w+)*').allMatches(paragraph))
+              match[0]!,
+      ];
+      const translations = {
+        '[fecha]': '[date]',
+        '[nombre del equipo]': '[team name]',
+        '[correo]': '[email]',
+        '[confirmar proveedor, región y flujo transfronterizo]':
+            '[confirm provider, region and cross-border transfer]',
+        '[plazo]': '[retention period]',
+      };
+
+      expect(spanishTerms.sections, hasLength(12));
+      expect(paragraphs(englishTerms), paragraphs(spanishTerms));
+      expect(numbers(englishTerms), numbers(spanishTerms));
+      expect(englishTerms.version, spanishTerms.version);
+      expect(englishTerms.isDraft, spanishTerms.isDraft);
+      expect(englishTerms.placeholders, [
+        for (final placeholder in spanishTerms.placeholders)
+          translations[placeholder],
+      ]);
+    },
+  );
 
   test('the catalog matches the default permissions of each role', () {
     for (final MapEntry(key: role, value: permissions)

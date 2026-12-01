@@ -11,12 +11,14 @@ class TermsSection {
 
 class Terms {
   const Terms({
+    required this.title,
     required this.version,
     required this.date,
     required this.isDraft,
     required this.sections,
   });
 
+  final String title;
   final String version;
   final String date;
 
@@ -28,6 +30,7 @@ class Terms {
   /// version has none.
   List<String> get placeholders {
     final texts = [
+      title,
       version,
       date,
       for (final section in sections) ...[section.title, ...section.paragraphs],
@@ -39,9 +42,14 @@ class Terms {
   }
 }
 
-/// Draft under review. The English version is written once it is approved. The
-/// API does not store the acceptance: the app requires it before registering.
-const safeLabTerms = Terms(
+/// The terms in the language of the app. Both texts are drafts under review and
+/// say the same. The API does not store the acceptance: the app requires it
+/// before registering.
+Terms safeLabTerms({required bool spanish}) =>
+    spanish ? spanishTerms : englishTerms;
+
+const spanishTerms = Terms(
+  title: 'Términos y Condiciones de SafeLab',
   version: '0.1',
   date: '[fecha]',
   isDraft: true,
@@ -85,6 +93,55 @@ const safeLabTerms = Terms(
     ]),
     TermsSection('Cambios y ley aplicable', [
       'Los cambios se publicarán con una nueva versión y fecha. Rigen las leyes del Perú.',
+    ]),
+  ],
+);
+
+const englishTerms = Terms(
+  title: 'SafeLab Terms and Conditions',
+  version: '0.1',
+  date: '[date]',
+  isDraft: true,
+  sections: [
+    TermsSection('What SafeLab is', [
+      'An application that supports cold chain monitoring in laboratories and pharmaceutical companies. It is an academic project developed by [team name]. It is not a medical device or a certified system, and it does not replace the quality controls, on-site checks or regulatory obligations of your organization. Contact: [email].',
+    ]),
+    TermsSection('Acceptance', [
+      'To register you must read and accept these terms. If you do not agree, do not complete the registration.',
+    ]),
+    TermsSection('Account', [
+      'Provide truthful information, protect your password and do not share your account or your invitation codes. A new account stays pending verification and may not be activated. Your organization manages your permissions.',
+    ]),
+    TermsSection('Permitted use', [
+      'Do not try to access the data of other organizations, bypass permissions, alter records without authorization or interfere with the service.',
+    ]),
+    TermsSection('Current limits', [
+      'Data is updated while the app is open and connected; you will not receive notifications while the app is closed. Without a connection you can see a read-only copy with its date, which may be out of date. Remote control is simulated and operates no equipment. Reports record their data but generate no files. Invitations are not sent by email and the app has no password recovery. The service may be slow or unavailable.',
+    ]),
+    TermsSection('Data we process', [
+      'First names, last names, email, mobile number and password (the server stores it as a hash, not as text); company data (legal name, RUC taxpayer number, segment and corporate email); role, permissions and assignments; optionally age, city and job title; and activity records for traceability.',
+    ]),
+    TermsSection('Purpose and location', [
+      'The data is used to authenticate you, apply permissions, run the monitoring and keep traceability. It is stored with a cloud hosting provider [confirm provider, region and cross-border transfer].',
+    ]),
+    TermsSection('On your device', [
+      'The language, the theme and a read-only copy of sensors, equipment and alerts are stored; the copy is deleted when you sign out or the session stops being valid. Passwords and session tokens are not stored.',
+    ]),
+    TermsSection('Your rights', [
+      'Under Law No. 29733, the Peruvian Personal Data Protection Law, and its Regulation (Supreme Decree No. 016-2024-JUS), you may request access, rectification, cancellation or objection by writing to [email]. The app does not delete accounts by itself. Retention: [retention period].',
+    ]),
+    TermsSection('Ethical responsibility', [
+      'The team follows:',
+      '• ACM Code of Ethics (2018): contributing to well-being (1.1), avoiding harm (1.2), honesty about capabilities and limits (1.3), not discriminating (1.4), privacy (1.6), confidentiality (1.7), risk assessment (2.5) and security (2.9).',
+      '• IEEE-CS/ACM Software Engineering Code of Ethics (5.2): acting in the public interest, respecting privacy (3.12) and using accurate data, obtained and used in a lawful and authorized way (3.13).',
+      '• Code of Ethics of the College of Engineers of Peru (Colegio de Ingenieros del Perú): service to society and priority of safety (art. 14), truthfulness (art. 27), duties to society (art. 29) and protection of confidential information (art. 45).',
+      'If you find an error that affects the safety of samples, products or data, report it to [email] and apply the procedures of your organization.',
+    ]),
+    TermsSection('Liability', [
+      'Decisions about samples, products and equipment belong to qualified staff, who must verify the information at its source. Nothing in these terms limits rights recognized by law.',
+    ]),
+    TermsSection('Changes and applicable law', [
+      'Changes will be published with a new version and date. The laws of Peru apply.',
     ]),
   ],
 );
