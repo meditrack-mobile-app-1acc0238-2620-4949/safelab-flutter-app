@@ -5,6 +5,12 @@ import '../alerts_incidents/presentation/acknowledge_panel.dart';
 import '../alerts_incidents/presentation/alert_views.dart';
 import '../dashboard_insights/presentation/dashboard_screen.dart';
 import '../identity_access/presentation/access_draft.dart';
+import '../identity_access/presentation/platform/company_screen.dart';
+import '../identity_access/presentation/platform/platform_navigation.dart';
+import '../identity_access/presentation/platform/platform_sections.dart';
+import '../identity_access/presentation/platform/platform_tabs.dart';
+import '../identity_access/presentation/platform/platform_views.dart';
+import '../identity_access/domain/platform_scope.dart';
 import '../identity_access/presentation/users_screen.dart';
 import '../remote_actuation/domain/remote_command.dart';
 import '../remote_actuation/presentation/remote_command_panel.dart';
@@ -28,7 +34,6 @@ import 'destinations.dart';
 import 'discard_dialog.dart';
 import 'entries.dart';
 import 'more_screen.dart';
-import 'pending_screens.dart';
 import 'record_actions.dart';
 import 'services.dart';
 import 'shell_banners.dart';
@@ -95,6 +100,10 @@ class _SafeLabShellState extends State<SafeLabShell>
   /// A dialog about a change of one record.
   ShellDialog? _dialog;
 
+  /// Tab of the platform console, and the screens open above it.
+  PlatformTab _platformTab = PlatformTab.overview;
+  List<PlatformRoute> _routes = const [];
+
   /// Unsaved access changes of an employee.
   final _access = AccessDraft();
 
@@ -146,6 +155,7 @@ class _SafeLabShellState extends State<SafeLabShell>
     if (_section != null && !sectionsFor(_user).contains(_section)) {
       _section = null;
     }
+    _forgetClosedCompanies();
     if (_detailRecord == null) _detail = null;
     if (_dialog != null && _dialogContent == null) _dialog = null;
     if (!identical(oldWidget.workspace, widget.workspace) &&
@@ -170,6 +180,26 @@ class _SafeLabShellState extends State<SafeLabShell>
   }
 
   SessionUser get _user => widget.workspace.user;
+
+  /// Closes a company that newer data no longer contains, with what is above it.
+  void _forgetClosedCompanies() {
+    final companies = {
+      for (final company in widget.workspace.of(RecordCollection.organizations))
+        company.id,
+    };
+    final gone = _routes.indexWhere(
+      (route) => switch (route) {
+        CompanyRoute(:final organizationId) => !companies.contains(
+          organizationId,
+        ),
+        ListRoute(:final organizationId?) => !companies.contains(
+          organizationId,
+        ),
+        _ => false,
+      },
+    );
+    if (gone >= 0) _routes = _routes.sublist(0, gone);
+  }
 
   DataRecord? get _detailRecord {
     final detail = _detail;
@@ -217,15 +247,15 @@ class _SafeLabShellState extends State<SafeLabShell>
   void _openDialog(DialogKind kind, RecordCollection collection, String id) =>
       setState(() => _dialog = (kind: kind, collection: collection, id: id));
 
-  /// The platform console arrives later; meanwhile that role only has its
-  /// profile and the way out.
+  /// The platform administrator has the tabs of the console instead.
   List<MainTab> get _tabs => _user.isPlatformAdmin ? const [] : tabsFor(_user);
 
   /// A tab without permission falls back to More, as in Android.
   MainTab get _tab =>
       _tabs.contains(_selectedTab) ? _selectedTab : MainTab.more;
 
-  bool get _hasOpenScreen => _profileOpen || _section != null;
+  bool get _hasOpenScreen =>
+      _profileOpen || _section != null || _routes.isNotEmpty;
 
   bool get _canGoBack =>
       _screenCanPop ||
@@ -233,13 +263,19 @@ class _SafeLabShellState extends State<SafeLabShell>
       _dialog != null ||
       _discard != null ||
       _hasOpenScreen ||
-      (_tab != MainTab.home && _tabs.contains(MainTab.home));
+      !_isAtHome;
+
+  bool get _isAtHome => _user.isPlatformAdmin
+      ? _platformTab == PlatformTab.overview
+      : _tab == MainTab.home || !_tabs.contains(MainTab.home);
 
   /// Changes the open screens and, if they did change, loads the latest data.
   void _navigate(VoidCallback change) {
-    final before = (_selectedTab, _section, _profileOpen);
+    (Object?, Object?, bool, Object, Object) screens() =>
+        (_selectedTab, _section, _profileOpen, _platformTab, _routes);
+    final before = screens();
     setState(change);
-    if (before != (_selectedTab, _section, _profileOpen)) {
+    if (before != screens()) {
       _notice = null;
       _sync.refresh();
     }
@@ -286,7 +322,10 @@ class _SafeLabShellState extends State<SafeLabShell>
         return;
       }
     }
-    _navigate(() => _selectedTab = MainTab.home);
+    _navigate(() {
+      _selectedTab = MainTab.home;
+      _platformTab = PlatformTab.overview;
+    });
   }
 
   /// Notices menus, which open and close without changing this state.
@@ -349,27 +388,69 @@ class _SafeLabShellState extends State<SafeLabShell>
     _navigate(() => _profileOpen = true);
   }
 
+  void _selectPlatformTab(PlatformTab tab) {
+    _closeMenus();
+    _navigate(() {
+      _platformTab = tab;
+      if (_routes.isNotEmpty) _routes = const [];
+      _profileOpen = false;
+    });
+  }
+
+  void _openRoute(PlatformRoute route) {
+    _closeMenus();
+    _navigate(() => _routes = [..._routes, route]);
+  }
+
+  /// The profile of the platform administrator leads to every subscription.
+  void _openSubscriptions() {
+    _closeMenus();
+    _navigate(() {
+      _platformTab = PlatformTab.more;
+      _routes = const [SectionRoute(PlatformSection.subscriptions)];
+      _profileOpen = false;
+    });
+  }
+
   void _openRecord(CollectionView view, DataRecord record) =>
       setState(() => _detail = (view: view, id: record.id));
 
   String get _title {
     final t = widget.state.t;
     if (_profileOpen) return t('My profile', 'Mi perfil');
-    if (_user.isPlatformAdmin) {
-      return t('Platform console', 'Consola de plataforma');
-    }
+    if (_user.isPlatformAdmin) return _platformTitle;
     final section = _section;
     return section == null
         ? t(_tab.en, _tab.es)
         : t(section.titleEn, section.titleEs);
   }
 
+  String get _platformTitle {
+    final t = widget.state.t;
+    return switch (_routes.lastOrNull) {
+      null => switch (_platformTab) {
+        PlatformTab.more => t(
+          'Platform administration',
+          'Administración de plataforma',
+        ),
+        final tab => t(tab.en, tab.es),
+      },
+      SectionRoute(:final section) => t(section.en, section.es),
+      CompanyRoute(:final organizationId) =>
+        widget.workspace
+                .of(RecordCollection.organizations)
+                .where((company) => company.id == organizationId)
+                .firstOrNull
+                ?.text('name') ??
+            '',
+      ListRoute() => t('All records', 'Todos los registros'),
+    };
+  }
+
   /// Content of the selected tab, under any open screen.
   Widget get _tabScreen {
     final state = widget.state;
-    if (_user.isPlatformAdmin) {
-      return PlatformPendingScreen(state: state, onSignOut: widget.onSignOut);
-    }
+    if (_user.isPlatformAdmin) return _platformTabScreen;
     VoidCallback? open(MainTab tab) =>
         _tabs.contains(tab) ? () => _selectTab(tab) : null;
     return switch (_tab) {
@@ -391,6 +472,82 @@ class _SafeLabShellState extends State<SafeLabShell>
     };
   }
 
+  Widget get _platformTabScreen {
+    final state = widget.state;
+    final workspace = widget.workspace;
+    return switch (_platformTab) {
+      PlatformTab.overview => PlatformOverviewScreen(
+        state: state,
+        workspace: workspace,
+        onOpen: _openRoute,
+        onOpenRecord: _openRecord,
+      ),
+      PlatformTab.companies => CompaniesScreen(
+        state: state,
+        workspace: workspace,
+        onOpen: _openRoute,
+      ),
+      PlatformTab.activity => PlatformActivityScreen(
+        state: state,
+        workspace: workspace,
+        onOpen: _openRoute,
+        onOpenRecord: _openRecord,
+      ),
+      PlatformTab.more => PlatformMoreScreen(
+        state: state,
+        onOpen: _openRoute,
+        onOpenProfile: _openProfile,
+        onSignOut: widget.onSignOut,
+      ),
+    };
+  }
+
+  Widget _platformScreen(PlatformRoute route) => switch (route) {
+    SectionRoute(:final section) => PlatformSectionScreen(
+      state: widget.state,
+      workspace: widget.workspace,
+      section: section,
+      onOpen: _openRoute,
+      onOpenRecord: _openRecord,
+    ),
+    CompanyRoute() => CompanyScreen(
+      state: widget.state,
+      workspace: widget.workspace,
+      route: route,
+      onOpen: _openRoute,
+      onOpenRecord: _openRecord,
+      onChangeTab: _sync.refresh,
+    ),
+    ListRoute(:final collection, :final organizationId) => RecordsScreen(
+      state: widget.state,
+      workspace: organizationId == null
+          ? widget.workspace
+          : companyWorkspace(widget.workspace, organizationId),
+      views: [platformListView(collection)],
+      heading: widget.state.t('All records', 'Todos los registros'),
+      description: widget.state.t(
+        'Search, inspect and export records.',
+        'Busca, consulta y exporta registros.',
+      ),
+      onOpenRecord: _openRecord,
+      onChangeList: _sync.refresh,
+      actionsFor: _actions,
+      onSubmit: _onSubmit,
+    ),
+  };
+
+  /// The changes offered on the records of a list.
+  List<RecordAction> Function(CollectionView view, DataRecord record)?
+  get _actions => _online
+      ? (view, record) => recordActions(
+          view.collection,
+          record,
+          _user,
+          widget.services,
+          open: (kind) => _openDialog(kind, view.collection, record.id),
+        )
+      : null;
+
   Widget _records(List<CollectionView> views, EntryKind? entry) =>
       RecordsScreen(
         state: widget.state,
@@ -398,15 +555,7 @@ class _SafeLabShellState extends State<SafeLabShell>
         views: views,
         onOpenRecord: _openRecord,
         onChangeList: _sync.refresh,
-        actionsFor: _online
-            ? (view, record) => recordActions(
-                view.collection,
-                record,
-                _user,
-                widget.services,
-                open: (kind) => _openDialog(kind, view.collection, record.id),
-              )
-            : null,
+        actionsFor: _actions,
         entry: _online
             ? entryOption(entry, widget.workspace, widget.services)
             : null,
@@ -470,8 +619,16 @@ class _SafeLabShellState extends State<SafeLabShell>
       MaterialPage(
         key: _tabPageKey,
         // Another tab is another screen, which starts at the top.
-        child: _PageSurface(key: ValueKey(_tab), child: _tabScreen),
+        child: _PageSurface(
+          key: ValueKey(user.isPlatformAdmin ? _platformTab : _tab),
+          child: _tabScreen,
+        ),
       ),
+      for (final route in _routes)
+        MaterialPage(
+          key: ObjectKey(route),
+          child: _PageSurface(child: _platformScreen(route)),
+        ),
       if (section != null)
         MaterialPage(
           key: ValueKey(section),
@@ -488,6 +645,8 @@ class _SafeLabShellState extends State<SafeLabShell>
               onSave: _online ? _onSubmit : null,
               onOpenSubscription: user.isManager
                   ? () => _openSection(MoreSection.billing)
+                  : user.isPlatformAdmin
+                  ? _openSubscriptions
                   : null,
             ),
           ),
@@ -502,6 +661,8 @@ class _SafeLabShellState extends State<SafeLabShell>
       _navigate(() => _profileOpen = false);
     } else if (section != null && page.key == ValueKey(section)) {
       _navigate(() => _section = null);
+    } else if (_routes.isNotEmpty && page.key == ObjectKey(_routes.last)) {
+      _navigate(() => _routes = _routes.sublist(0, _routes.length - 1));
     } else if (page.key == _discardPageKey) {
       if (_discard != null) setState(() => _discard = null);
     } else if (page is _DialogPage) {
@@ -674,11 +835,12 @@ class _SafeLabShellState extends State<SafeLabShell>
                       ),
                     if (offlineSince != null)
                       OfflineBanner(state: state, since: offlineSince),
+                    // The console only says why: it updates on its own.
                     if (syncError != null)
                       SyncBanner(
                         state: state,
                         error: syncError,
-                        onRetry: _sync.refresh,
+                        onRetry: _user.isPlatformAdmin ? null : _sync.refresh,
                       ),
                   ],
                 ),
@@ -697,7 +859,20 @@ class _SafeLabShellState extends State<SafeLabShell>
         ],
       ),
       // A bar needs at least two destinations.
-      bottomNavigationBar: tabs.length < 2
+      bottomNavigationBar: _user.isPlatformAdmin
+          ? NavigationBar(
+              selectedIndex: _platformTab.index,
+              onDestinationSelected: (index) =>
+                  _selectPlatformTab(PlatformTab.values[index]),
+              destinations: [
+                for (final tab in PlatformTab.values)
+                  NavigationDestination(
+                    icon: Icon(tab.icon),
+                    label: state.t(tab.en, tab.es),
+                  ),
+              ],
+            )
+          : tabs.length < 2
           ? null
           : NavigationBar(
               selectedIndex: tabs.indexOf(_tab),

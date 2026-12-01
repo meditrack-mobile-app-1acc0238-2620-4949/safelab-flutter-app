@@ -61,6 +61,17 @@ class _AssetEditorState extends State<AssetEditor> {
     super.dispose();
   }
 
+  /// The facilities of the company of the equipment. The server rejects those of
+  /// another one, which only the platform administrator receives.
+  List<DataRecord> get _facilities {
+    final company = widget.record.text('organizationId');
+    return [
+      for (final facility in widget.workspace.of(RecordCollection.facilities))
+        if (company.isEmpty || facility.text('organizationId') == company)
+          facility,
+    ];
+  }
+
   List<DataRecord> get _candidates => responsibleCandidates(
     widget.workspace.of(RecordCollection.users),
     _facility,
@@ -122,9 +133,7 @@ class _AssetEditorState extends State<AssetEditor> {
           label: t('Facility', 'Sede'),
           value: _facility,
           choices: {
-            for (final facility in widget.workspace.of(
-              RecordCollection.facilities,
-            ))
+            for (final facility in _facilities)
               facility.id: facility.text('name'),
           },
           onChanged: (value) => setState(() => _facility = value),

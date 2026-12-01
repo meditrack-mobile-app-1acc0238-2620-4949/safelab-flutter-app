@@ -198,25 +198,26 @@ void main() {
     expect(shownTitle(tester), 'Home');
   });
 
-  testWidgets('a platform administrator only has profile and sign out', (
+  testWidgets('a platform administrator reaches the console and signs out', (
     tester,
   ) async {
     final gateway = FakeIdentityGateway(user: testUser(role: 'platformAdmin'));
     await launchApp(tester, gateway: gateway);
     await signIn(tester);
 
-    expect(find.byType(NavigationBar), findsNothing);
-    expect(shownTitle(tester), 'Platform console');
-    expect(
-      find.textContaining('console is not available in this version'),
-      findsOneWidget,
-    );
+    expect(shownTabs(tester), [
+      'Overview',
+      'Organizations',
+      'Activity & audit',
+      'More',
+    ]);
+    expect(shownTitle(tester), 'Overview');
     await tapAndSettle(tester, find.byTooltip('Open my profile'));
     expect(find.text('SafeLab Administrator'), findsOneWidget);
     expect(find.text('Organization'), findsNothing);
-    expect(find.text('Subscription & billing'), findsNothing);
     await pressSystemBack(tester);
 
+    await openTab(tester, 'More');
     await tapAndSettle(tester, find.text('Sign out'));
     expect(find.byKey(const Key('signInButton')), findsOneWidget);
   });

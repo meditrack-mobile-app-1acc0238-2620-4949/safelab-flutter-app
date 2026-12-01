@@ -95,6 +95,7 @@ Widget? buildShellDialog(
         ),
         RecordCollection.sensors => SensorEditor(
           state: state,
+          onlyWithinLimits: user.isPlatformAdmin,
           record: record,
           gateway: services.sensors,
           onSave: save,
