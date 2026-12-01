@@ -9,12 +9,14 @@ SafeLab is a laboratory cold-chain monitoring app. This repository is its Flutte
 - Dashboard with the counts of the organization, shortcuts and the latest alerts.
 - Read-only lists and details of sensors, alerts, incidents, equipment, maintenance history, facilities, assets, compliance, remote devices, commands, reports and the audit trail, with search and status filter.
 - CSV export of the records a list shows, copied to the clipboard.
+- Actions on alerts, incidents and compliance rules, and simulated remote commands, according to permissions and status.
 - Automatic data updates while the app is in use.
+- Read-only copy of sensors, equipment and alerts, shown while the connection fails.
 - Read-only profile.
 - Sign out.
 - Light and dark themes, in English and Spanish.
 
-Creating, editing and deleting records, actions on them, offline data, registration, profile editing, user and subscription management and the platform administrator console are pending. Sections that are not available yet say so: the app shows no sample data.
+Creating, editing and deleting records, registration, profile editing, user and subscription management and the platform administrator console are pending. Sections that are not available yet say so: the app shows no sample data.
 
 ## Running
 
@@ -41,6 +43,33 @@ The app asks for `/integration/bootstrap` again when you move between screens or
 - If an update fails, the data on screen stays and a message offers to retry. The next automatic update also clears it.
 - Each update brings the current permissions: tabs, sections and records that are no longer allowed disappear.
 - If the server no longer accepts the session (expired, or inactive account), the app returns to the sign-in screen and says why.
+
+## Actions
+
+Lists offer an "Actions" menu on the records the person may change, with the routes and notes of the Android app:
+
+| Records | Actions | Permission |
+|---|---|---|
+| Alerts | Acknowledge · Resolve alert · Escalate | `alerts.acknowledge` · `incidents.resolve` · `incidents.create` |
+| Incidents | Investigate · Resolve incident · Close incident | `incidents.resolve` |
+| Compliance rules | Pause rule · Activate rule | `compliance.manage` |
+| Remote devices | Start · Stop · Reset, after confirming | `actuation.execute` |
+
+Remote commands are simulated by the API: no equipment is operated. Active alerts can also be acknowledged with one tap below the lists of Alerts.
+
+- A change is sent once and never repeated automatically. Nothing else can be sent until it finishes.
+- Only a new read of the data shows the result. An update that was already on its way does not count.
+- If the change was saved but that read fails, the app says "Saved; the list could not be updated."
+- If the connection fails while sending, the app warns that the change may have been saved.
+- A rejected change shows the reason given by the server.
+
+## Offline data
+
+After each successful update, sensors, equipment and alerts are copied to a SQLite database on the device (`safelab_cache.db`), without passwords or tokens. It holds one user at a time.
+
+- It is shown while the connection fails during an active session, limited to the current permissions, with the date of the data. Changes are not available then.
+- It is deleted when signing out, when the server no longer accepts the session and when the app starts. Since the token is only kept in memory, the copy is never used to enter the app.
+- Other lists keep showing what was loaded before the failure.
 
 ## CSV export
 
@@ -72,8 +101,8 @@ lib/
   remote_actuation/
   reporting_analytics/
   audit_traceability/
-  shared/             # Records, synchronization, ports, HTTP and SQLite
-                      # adapters, list and detail screens, widgets
+  shared/             # Records, synchronization, offline copy, ports, HTTP and
+                      # SQLite adapters, list and detail screens, widgets
 assets/               # SafeLab logo
 android/              # Android project
 web/                  # Web entrypoint of the earlier prototype (not supported)
@@ -98,6 +127,8 @@ The app uses only `StatelessWidget`, `StatefulWidget` and `setState`.
 - State used by a single screen stays in that screen: the sign-in form, the search and filter of a list, or the selected tab and open screens of `SafeLabShell`.
 - Session rules are plain Dart in `SessionService`, which holds the token and does not depend on Flutter.
 - `SyncController` is plain Dart too. It decides when to update and reports changes through a callback; `SafeLabShell` creates it, tells it when the app changes between foreground and background, and disposes it.
+- `SafeLabShell` sends one change at a time through `SafeLabApp`, which closes the session if the server no longer accepts it.
+- `OfflineData` is plain Dart and holds the rules of the offline copy; SQLite is an adapter behind the `OfflineCache` port.
 
 ## Reference
 
