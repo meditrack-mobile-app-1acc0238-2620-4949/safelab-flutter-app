@@ -14,6 +14,9 @@ Workspace readWorkspace(Map<String, dynamic> bootstrap) {
   }
   final organizationId = user.text('organizationId');
   final permissions = current['effectivePermissions'];
+  final organization = _records(
+    bootstrap['organizations'],
+  ).where((record) => record.id == organizationId).firstOrNull;
   final sessionUser = SessionUser(
     id: user.id,
     role: user.text('role'),
@@ -25,7 +28,9 @@ Workspace readWorkspace(Map<String, dynamic> bootstrap) {
     age: user.text('age'),
     city: user.text('city'),
     jobTitle: user.text('jobTitle'),
-    organizationName: _organizationName(bootstrap, organizationId),
+    organizationName: organization?.text('name') ?? 'SafeLab Platform',
+    organizationId: organizationId,
+    segment: organization?.text('segment') ?? '',
     fullName: user.has('fullName')
         ? user.text('fullName')
         : '${user.text('firstName')} ${user.text('lastName')}'.trim(),
@@ -40,16 +45,36 @@ Workspace readWorkspace(Map<String, dynamic> bootstrap) {
       organizationId.isEmpty ||
       record.text('organizationId') == organizationId;
 
+  final records = <RecordCollection, List<DataRecord>>{
+    for (final collection in RecordCollection.values)
+      collection: List.unmodifiable(
+        _records(bootstrap[collection.name]).where(belongs),
+      ),
+  };
+  // The receipts come inside each subscription.
+  records[RecordCollection.invoices] = List.unmodifiable([
+    for (final subscription in records[RecordCollection.subscriptions]!)
+      ..._records(subscription.fields['invoices']),
+  ]);
+
   return Workspace(
     user: sessionUser,
-    records: {
-      for (final collection in RecordCollection.values)
-        collection: List.unmodifiable(
-          _records(bootstrap[collection.name]).where(belongs),
-        ),
-    },
+    records: records,
+    permissionOverrides: _overrides(bootstrap['permissionOverrides']),
   );
 }
+
+/// For each user, the permissions marked as given.
+Map<String, Set<String>> _overrides(Object? overrides) => overrides is Map
+    ? Map.unmodifiable({
+        for (final MapEntry(:key, :value) in overrides.entries)
+          if (value is Map)
+            '$key': Set<String>.unmodifiable([
+              for (final MapEntry(:key, value: given) in value.entries)
+                if (given == true) '$key',
+            ]),
+      })
+    : const {};
 
 List<String> _texts(Object? list) =>
     list is List ? List.unmodifiable(list.whereType<String>()) : const [];
@@ -57,10 +82,3 @@ List<String> _texts(Object? list) =>
 Iterable<DataRecord> _records(Object? list) => list is List
     ? list.whereType<Map<String, dynamic>>().map(DataRecord.new)
     : const [];
-
-String _organizationName(Map<String, dynamic> bootstrap, String id) {
-  for (final organization in _records(bootstrap['organizations'])) {
-    if (organization.id == id) return organization.text('name');
-  }
-  return 'SafeLab Platform';
-}

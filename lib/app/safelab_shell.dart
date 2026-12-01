@@ -4,6 +4,8 @@ import '../alerts_incidents/domain/alert_actions.dart';
 import '../alerts_incidents/presentation/acknowledge_panel.dart';
 import '../alerts_incidents/presentation/alert_views.dart';
 import '../dashboard_insights/presentation/dashboard_screen.dart';
+import '../identity_access/presentation/access_draft.dart';
+import '../identity_access/presentation/users_screen.dart';
 import '../remote_actuation/domain/remote_command.dart';
 import '../remote_actuation/presentation/remote_command_panel.dart';
 import '../remote_actuation/presentation/remote_views.dart';
@@ -16,11 +18,14 @@ import '../shared/presentation/record_action.dart';
 import '../shared/presentation/record_detail_dialog.dart';
 import '../shared/presentation/records_screen.dart';
 import '../shared/widgets/safelab_widgets.dart';
+import '../subscription_billing/presentation/billing_screen.dart';
+import '../subscription_billing/presentation/invoice_views.dart';
 import '../user_profiles/presentation/profile_screen.dart';
 import 'app_state.dart';
 import 'app_theme.dart';
 import 'appearance_controls.dart';
 import 'destinations.dart';
+import 'discard_dialog.dart';
 import 'entries.dart';
 import 'more_screen.dart';
 import 'pending_screens.dart';
@@ -68,6 +73,7 @@ class _SafeLabShellState extends State<SafeLabShell>
   static const _framePageKey = ValueKey('frame');
   static const _tabPageKey = ValueKey('tab');
   static const _profilePageKey = ValueKey('profile');
+  static const _discardPageKey = ValueKey('discard');
 
   /// The frame and the record dialog above it.
   final _frameNavigator = GlobalKey<NavigatorState>();
@@ -88,6 +94,13 @@ class _SafeLabShellState extends State<SafeLabShell>
 
   /// A dialog about a change of one record.
   ShellDialog? _dialog;
+
+  /// Unsaved access changes of an employee.
+  final _access = AccessDraft();
+
+  /// What to do if the user confirms that they are lost, and whether that
+  /// leaves the screen.
+  ({bool leaving, VoidCallback then})? _discard;
 
   /// While a change is on its way, no other one can be sent.
   bool _sending = false;
@@ -135,6 +148,12 @@ class _SafeLabShellState extends State<SafeLabShell>
     }
     if (_detailRecord == null) _detail = null;
     if (_dialog != null && _dialogContent == null) _dialog = null;
+    if (!identical(oldWidget.workspace, widget.workspace) &&
+        !widget.workspace.isOffline) {
+      _access.receive(widget.workspace);
+    }
+    if (_section != MoreSection.users) _access.open(null);
+    if (!_access.hasChanges(widget.workspace)) _discard = null;
     // Newer data from the server makes that warning obsolete.
     if (_notice is ChangeSavedNotRefreshed &&
         !identical(oldWidget.workspace, widget.workspace) &&
@@ -212,6 +231,7 @@ class _SafeLabShellState extends State<SafeLabShell>
       _screenCanPop ||
       _detail != null ||
       _dialog != null ||
+      _discard != null ||
       _hasOpenScreen ||
       (_tab != MainTab.home && _tabs.contains(MainTab.home));
 
@@ -281,22 +301,48 @@ class _SafeLabShellState extends State<SafeLabShell>
     (route) => route.settings is Page,
   );
 
+  /// Runs [then] at once, or after confirming that unsaved changes are lost.
+  void _guard(VoidCallback then, {bool leaving = true}) {
+    if (_access.hasChanges(widget.workspace)) {
+      setState(() => _discard = (leaving: leaving, then: then));
+    } else {
+      then();
+    }
+  }
+
   void _selectTab(MainTab tab) {
     _closeMenus();
-    _navigate(() {
-      _selectedTab = tab;
-      _section = null;
-      _profileOpen = false;
-    });
+    _guard(
+      () => _navigate(() {
+        _access.open(null);
+        _selectedTab = tab;
+        _section = null;
+        _profileOpen = false;
+      }),
+    );
   }
 
   void _openSection(MoreSection section) {
     _closeMenus();
-    _navigate(() {
+    void open() => _navigate(() {
+      if (section != _section) _access.open(null);
       _section = section;
       _profileOpen = false;
     });
+    // Coming back to the same section loses nothing.
+    if (section == _section) {
+      open();
+    } else {
+      _guard(open);
+    }
   }
+
+  void _openEmployee(String id) => setState(() => _access.open(id));
+
+  void _closeEmployee() => _guard(() => setState(() => _access.open(null)));
+
+  void _discardPermissions() =>
+      _guard(() => setState(() => _access.permissions = null), leaving: false);
 
   void _openProfile() {
     _closeMenus();
@@ -395,6 +441,26 @@ class _SafeLabShellState extends State<SafeLabShell>
       ),
   ];
 
+  Widget _sectionScreen(MoreSection section) => switch (section) {
+    MoreSection.users => UsersScreen(
+      state: widget.state,
+      workspace: widget.workspace,
+      draft: _access,
+      gateway: widget.services.administration,
+      onSave: _online ? _onSubmit : null,
+      onOpenEmployee: _openEmployee,
+      onCloseEmployee: _closeEmployee,
+      onDiscard: _discardPermissions,
+      onDraftChanged: () => setState(() {}),
+    ),
+    MoreSection.billing => BillingScreen(
+      state: widget.state,
+      workspace: widget.workspace,
+      onOpenInvoice: (invoice) => _openRecord(invoicesView, invoice),
+    ),
+    _ => _records(section.views, section.entry),
+  };
+
   /// Screens from bottom to top: the tab, a section of More and the profile.
   List<Page<void>> get _pages {
     final state = widget.state;
@@ -409,15 +475,7 @@ class _SafeLabShellState extends State<SafeLabShell>
       if (section != null)
         MaterialPage(
           key: ValueKey(section),
-          child: _PageSurface(
-            child: section.views.isEmpty
-                ? PendingScreen(
-                    state: state,
-                    title: state.t(section.titleEn, section.titleEs),
-                    subtitle: user.organizationName,
-                  )
-                : _records(section.views, section.entry),
-          ),
+          child: _PageSurface(child: _sectionScreen(section)),
         ),
       if (_profileOpen)
         MaterialPage(
@@ -426,6 +484,8 @@ class _SafeLabShellState extends State<SafeLabShell>
             child: ProfileScreen(
               state: state,
               user: user,
+              gateway: widget.services.profile,
+              onSave: _online ? _onSubmit : null,
               onOpenSubscription: user.isManager
                   ? () => _openSection(MoreSection.billing)
                   : null,
@@ -442,6 +502,8 @@ class _SafeLabShellState extends State<SafeLabShell>
       _navigate(() => _profileOpen = false);
     } else if (section != null && page.key == ValueKey(section)) {
       _navigate(() => _section = null);
+    } else if (page.key == _discardPageKey) {
+      if (_discard != null) setState(() => _discard = null);
     } else if (page is _DialogPage) {
       final dialog = _dialog;
       final detail = _detail;
@@ -469,6 +531,7 @@ class _SafeLabShellState extends State<SafeLabShell>
     final record = _detailRecord;
     final dialog = _dialog;
     final dialogContent = _dialogContent;
+    final discard = _discard;
     // The system back button follows the same order as the one in the top bar.
     // This PopScope is the only one that decides what it does, so the reports of
     // the nested navigators stop here instead of reaching Android.
@@ -495,6 +558,25 @@ class _SafeLabShellState extends State<SafeLabShell>
               ),
             if (dialog != null && dialogContent != null)
               _DialogPage(key: _dialogKey(dialog), child: dialogContent),
+            if (discard != null)
+              _DialogPage(
+                key: _discardPageKey,
+                child: DiscardDialog(
+                  state: state,
+                  leaving: discard.leaving,
+                  onDiscard: () {
+                    setState(() {
+                      _discard = null;
+                      // The changes are given up before doing what was asked.
+                      if (discard.leaving) {
+                        _access.open(_access.employeeId);
+                      }
+                    });
+                    discard.then();
+                  },
+                  onKeep: () => setState(() => _discard = null),
+                ),
+              ),
           ],
           onDidRemovePage: _forgetPage,
         ),

@@ -13,6 +13,7 @@ class LoginScreen extends StatefulWidget {
     required this.onSignIn,
     required this.onToggleTheme,
     required this.onToggleLanguage,
+    required this.onRegister,
     this.initialFailure,
   });
   final SafeLabState state;
@@ -24,6 +25,7 @@ class LoginScreen extends StatefulWidget {
   final Future<void> Function(String identifier, String password) onSignIn;
   final VoidCallback onToggleTheme;
   final VoidCallback onToggleLanguage;
+  final VoidCallback onRegister;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -228,6 +230,25 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ),
                               ),
                               const SizedBox(height: 12),
+                              Wrap(
+                                alignment: WrapAlignment.center,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(
+                                    state.t(
+                                      "Don't have an account?",
+                                      '¿No tienes cuenta?',
+                                    ),
+                                  ),
+                                  TextButton(
+                                    key: const Key('openRegister'),
+                                    onPressed: widget.onRegister,
+                                    child: Text(
+                                      state.t('Register', 'Registrarse'),
+                                    ),
+                                  ),
+                                ],
+                              ),
                               Center(
                                 child: TextButton(
                                   // Password recovery does nothing in Android

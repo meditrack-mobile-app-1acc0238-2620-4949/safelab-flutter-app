@@ -3,8 +3,10 @@ import 'package:safelab_flutter_app/alerts_incidents/domain/alert_actions.dart';
 import 'package:safelab_flutter_app/alerts_incidents/domain/new_incident.dart';
 import 'package:safelab_flutter_app/equipment_maintenance/domain/maintenance_input.dart';
 import 'package:safelab_flutter_app/facility_assets/domain/asset_input.dart';
+import 'package:safelab_flutter_app/identity_access/domain/registration.dart';
 import 'package:safelab_flutter_app/remote_actuation/domain/remote_command.dart';
 import 'package:safelab_flutter_app/sensor_monitoring/domain/sensor_input.dart';
+import 'package:safelab_flutter_app/user_profiles/domain/profile_changes.dart';
 
 import '../../support/fake_api_client.dart';
 import '../../support/fake_services.dart';
@@ -182,6 +184,104 @@ void main() {
       'POST /reportinganalytics/reports {"title":"Weekly",'
           '"type":"Operational","format":"CSV","status":"ready",'
           '"facilityId":"fac-1"}',
+    ]);
+  });
+
+  test('registrations are sent without a session', () async {
+    final registration = fakeServices(api: api).registration;
+    api.answer = const {'userId': 'user-9'};
+
+    final company = await registration.registerCompany(
+      const CompanyRegistration(
+        companyName: 'Test Laboratory',
+        ruc: '20123456789',
+        segment: 'laboratory',
+        corporateEmail: 'office@example.test',
+        firstName: 'Ana',
+        lastName: 'Rojas',
+        phone: '999888777',
+        email: 'ana@example.test',
+        password: 'Invented123@',
+      ),
+    );
+    api.answer = const {};
+    final invited = await registration.registerInvited(
+      const InvitationRegistration(
+        code: 'CODE1',
+        firstName: 'Ana',
+        lastName: 'Rojas',
+        phone: '999888777',
+        password: 'Invented123@',
+      ),
+    );
+
+    expect(company, 'user-9');
+    expect(invited, 'Pending');
+    expect(api.authorizations, [false, false]);
+    const person =
+        '"firstName":"Ana","lastName":"Rojas","phone":"999888777",'
+        '"password":"Invented123@"';
+    expect(api.requests, [
+      'POST /auth/register/company {$person,'
+          '"companyName":"Test Laboratory","ruc":"20123456789",'
+          '"segment":"laboratory","corporateEmail":"office@example.test",'
+          '"email":"ana@example.test"}',
+      'POST /auth/register/invitation {$person,"code":"CODE1"}',
+    ]);
+  });
+
+  test('profile and company administration', () async {
+    final services = fakeServices(api: api);
+
+    await services.profile.update(
+      const ProfileChanges(
+        firstName: 'Ana',
+        lastName: 'Rojas',
+        phone: '999888777',
+      ),
+    );
+    await services.profile.update(
+      const ProfileChanges(
+        firstName: 'Ana',
+        lastName: 'Rojas',
+        phone: '999888777',
+        age: '30',
+        city: 'Lima',
+        jobTitle: 'Analyst',
+      ),
+    );
+    api.answer = const {'code': 'NEWCODE'};
+    final code = await services.administration.invite(
+      'org-1',
+      email: 'new@example.test',
+      role: 'labTechnician',
+      facilityIds: ['fac-1'],
+    );
+    await services.administration.cancelInvitation('org-1', 'inv-1');
+    await services.administration.setPermissions('org-1', 'u1', [
+      'assets.view',
+    ]);
+    await services.administration.setAssignments(
+      'org-1',
+      'u1',
+      facilityIds: ['fac-1'],
+      resourceIds: ['a1'],
+    );
+
+    expect(code, 'NEWCODE');
+    expect(api.authorizations, everyElement(isTrue));
+    const organization = '/identityaccess/organizations/org-1';
+    expect(api.requests, [
+      'PATCH /userprofiles/me {"firstName":"Ana","lastName":"Rojas",'
+          '"phone":"999888777","city":"","jobTitle":""}',
+      'PATCH /userprofiles/me {"firstName":"Ana","lastName":"Rojas",'
+          '"phone":"999888777","city":"Lima","jobTitle":"Analyst","age":30}',
+      'POST $organization/invitations {"email":"new@example.test",'
+          '"role":"labTechnician","facilityIds":["fac-1"],"resourceIds":[]}',
+      'POST $organization/invitations/inv-1/cancel {}',
+      'PUT $organization/users/u1/permissions {"permissions":["assets.view"]}',
+      'PATCH $organization/users/u1/assignments {"facilityIds":["fac-1"],'
+          '"resourceIds":["a1"]}',
     ]);
   });
 

@@ -13,11 +13,13 @@ SafeLab is a laboratory cold-chain monitoring app. This repository is its Flutte
 - Registration of sensors, incidents, maintenance, equipment and reports; edition of sensors, equipment and maintenance; deletion of sensors and equipment.
 - Automatic data updates while the app is in use.
 - Read-only copy of sensors, equipment and alerts, shown while the connection fails.
-- Read-only profile.
+- Registration of a company or with an invitation code, after accepting the draft Terms and Conditions.
+- Profile with edition of personal data.
+- For the general manager: employees, invitations, permissions, assigned equipment and sensors, and the subscription.
 - Sign out.
 - Light and dark themes, in English and Spanish.
 
-Registration, profile editing, user and subscription management and the platform administrator console are pending. Sections that are not available yet say so: the app shows no sample data.
+The platform administrator console is pending: that role is told so. The app shows no sample data.
 
 ## Running
 
@@ -36,6 +38,12 @@ The app uses the production API, `https://safelab-platform-api.onrender.com/api/
 - A session starts once the sign-in and the user data (`/integration/bootstrap`) have both succeeded. Answers that belong to an earlier session are ignored.
 - Signing out leaves the app at once and asks the server to revoke the token.
 - What each person sees comes from the permissions sent by the server, which checks them again on every request.
+
+## Registration and terms
+
+A company registers with its general manager, and an employee joins with the code of an invitation, which gives their email. The new account stays pending until it is verified: the API has no endpoint to activate it, so the app only shows its reference.
+
+Nothing is sent until the person accepts the Terms and Conditions. The app requires it; the API does not store the acceptance. The terms are a **draft** in Spanish (`lib/identity_access/domain/terms.dart`) with details still to be filled in between square brackets, and the screen says so. A test fails if they are marked as final while a bracket remains. The English version will be written once the draft is approved.
 
 ## Data updates
 
@@ -86,6 +94,17 @@ As in the Android app:
 
 A form keeps what was typed when the data is updated, when the connection is lost and when the server rejects it. An editor cannot be closed while it is saving.
 
+## Profile and company administration
+
+- The profile sends names, phone, age, city and job title. The API does not accept a new email, so the app never sends it. Age goes from 18 to 120, and an empty one is not sent.
+- "Users & permissions" and "Subscription & billing" are for the general manager.
+- An invitation reserves a seat, lasts 72 hours and is not sent by email: the app shows its code.
+- Permissions and assigned resources are saved separately, replacing the previous ones. A role only receives the permissions the catalog allows.
+- Leaving the editor of an employee with unsaved changes asks first. Updates of the data keep those changes.
+- The server only accepts the assignment of sensors whose identifier starts with `sen-`, so a sensor created from the apps is rejected.
+- Seats in use are active employees plus pending invitations, as in Android. The server also counts accounts that are not active yet, so it may reject an invitation while the app still shows seats.
+- The subscription and its receipts are read only.
+
 ## Offline data
 
 After each successful update, sensors, equipment and alerts are copied to a SQLite database on the device (`safelab_cache.db`), without passwords or tokens. It holds one user at a time.
@@ -113,8 +132,9 @@ Numbers are not changed, negative ones included, even when the server sends them
 ```
 lib/
   app/                # Composition, shared state, navigation and visual theme
-  identity_access/    # Session, REST adapter, bootstrap reader and sign-in screen
-  user_profiles/      # Profile screen
+  identity_access/    # Session, sign-in, registration, terms and the company's users
+  user_profiles/      # Profile and its edition
+  subscription_billing/ # Plan, seats and receipts
   dashboard_insights/ # Dashboard screen
   sensor_monitoring/  # One folder per bounded context: how its records are
   alerts_incidents/   # listed and, where Android has them, its rules

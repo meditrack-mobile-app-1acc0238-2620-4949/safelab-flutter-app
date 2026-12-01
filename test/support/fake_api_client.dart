@@ -11,6 +11,12 @@ class FakeApiClient implements ApiClient {
   /// While set, the next answers wait until it is completed.
   Completer<void>? gate;
 
+  /// What the next requests answer.
+  Map<String, dynamic> answer = const {};
+
+  /// Whether each request was sent with the session token.
+  final authorizations = <bool>[];
+
   /// Runs when a request is accepted, to simulate what the server saves.
   void Function()? onSaved;
 
@@ -29,9 +35,10 @@ class FakeApiClient implements ApiClient {
       '${method.name.toUpperCase()} $path'
       '${body == null ? '' : ' ${jsonEncode(body)}'}',
     );
+    authorizations.add(authorized);
     await gate?.future;
     if (error != null) throw error!;
     onSaved?.call();
-    return const {};
+    return answer;
   }
 }
