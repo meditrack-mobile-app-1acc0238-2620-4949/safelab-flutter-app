@@ -1,58 +1,54 @@
-import 'package:flutter/foundation.dart';
+import '../identity_access/application/session_service.dart';
+import '../shared/application/preferences_store.dart';
+import '../shared/domain/session_user.dart';
+import '../shared/domain/workspace.dart';
 
-import '../core/demo_store.dart';
+/// State shared by the screens: the data of the signed-in user and the
+/// preferences.
+///
+/// It never changes. Each operation returns the next state, which `SafeLabApp`
+/// keeps with `setState`. The access token is not part of it.
+class SafeLabState {
+  const SafeLabState({
+    this.preferences = const AppPreferences(),
+    this.workspace,
+    this.sessionEnd,
+  });
 
-class SafeLabState extends ChangeNotifier {
-  SafeLabState(this.store);
+  final AppPreferences preferences;
 
-  final DemoStore store;
-  Map<String, dynamic>? _currentUser;
-  bool darkMode = true;
-  bool spanish = false;
+  /// `null` while signed out.
+  final Workspace? workspace;
 
-  Map<String, dynamic>? get user => _currentUser;
-  bool get signedIn => _currentUser != null;
-  bool get isPlatform => _currentUser?['role'] == 'platformAdmin';
-  String? get organizationId => _currentUser?['organizationId'] as String?;
-  String get organizationName => field(_currentUser ?? {}, 'organization', 'SafeLab');
+  /// Why the server ended the last session, until another one starts.
+  final SessionExpired? sessionEnd;
+
+  SessionUser? get user => workspace?.user;
+  bool get darkMode => preferences.darkMode;
+  bool get spanish => preferences.spanish;
+
+  /// Language of the messages sent by the server.
+  String get languageTag => spanish ? 'es-419' : 'en-US';
 
   String t(String en, String es) => spanish ? es : en;
 
-  /// This is intentionally NOT authentication. The offline prototype simply
-  /// selects one fictional record; any nonempty password is accepted.
-  bool signIn(String identifier, String password) {
-    if (password.isEmpty) return false;
-    final account = store.findAccount(identifier);
-    if (account == null) return false;
-    _currentUser = Map<String, dynamic>.from(account);
-    notifyListeners();
-    return true;
-  }
+  SafeLabState withThemeToggled() =>
+      _withPreferences(preferences.copyWith(darkMode: !darkMode));
 
-  void signOut() {
-    _currentUser = null;
-    notifyListeners();
-  }
+  SafeLabState withLanguageToggled() =>
+      _withPreferences(preferences.copyWith(spanish: !spanish));
 
-  void toggleTheme() {
-    darkMode = !darkMode;
-    notifyListeners();
-  }
+  /// Starts a session, or replaces its data with newer data.
+  SafeLabState signedInWith(Workspace workspace) =>
+      SafeLabState(preferences: preferences, workspace: workspace);
 
-  void toggleLanguage() {
-    spanish = !spanish;
-    notifyListeners();
-  }
+  /// Preferences belong to the device and are kept.
+  SafeLabState signedOut({SessionExpired? reason}) =>
+      SafeLabState(preferences: preferences, sessionEnd: reason);
 
-  void updateProfile({required String firstName, required String lastName, required String phone}) {
-    if (_currentUser == null) return;
-    _currentUser = {..._currentUser!,
-      'firstName': firstName.trim(),
-      'lastName': lastName.trim(),
-      'fullName': '${firstName.trim()} ${lastName.trim()}'.trim(),
-      'phone': phone.trim(),
-      'initials': '${firstName.trim().isNotEmpty ? firstName.trim()[0] : ''}${lastName.trim().isNotEmpty ? lastName.trim()[0] : ''}'.toUpperCase(),
-    };
-    notifyListeners();
-  }
+  SafeLabState _withPreferences(AppPreferences preferences) => SafeLabState(
+    preferences: preferences,
+    workspace: workspace,
+    sessionEnd: sessionEnd,
+  );
 }

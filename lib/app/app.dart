@@ -1,48 +1,161 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
-import '../core/demo_store.dart';
-import '../features/auth/login_screen.dart';
-import '../features/home/overview_screens.dart';
-import '../features/operations/operations_screens.dart';
-import '../features/organizations/organizations_screens.dart';
-import '../features/profile/profile_screen.dart';
-import '../features/users/users_screens.dart';
-import '../shared/widgets/safelab_widgets.dart';
+import '../identity_access/application/session_service.dart';
+import '../identity_access/presentation/auth_flow.dart';
+import '../shared/application/offline_data.dart';
+import '../shared/application/preferences_store.dart';
+import '../shared/domain/workspace.dart';
+import 'app_localizations.dart';
 import 'app_state.dart';
 import 'app_theme.dart';
+import 'safelab_shell.dart';
+import 'services.dart';
+
+/// Builds the services, giving them the language to ask the server for.
+typedef CreateServices =
+    SafeLabServices Function(String Function() languageTag);
 
 class SafeLabApp extends StatefulWidget {
-  const SafeLabApp({super.key, required this.store});
-  final DemoStore store;
+  const SafeLabApp({
+    super.key,
+    required this.createServices,
+    required this.preferencesStore,
+    this.preferences = const AppPreferences(),
+  });
+  final CreateServices createServices;
+  final PreferencesStore preferencesStore;
+
+  /// Preferences stored on a previous run.
+  final AppPreferences preferences;
 
   @override
   State<SafeLabApp> createState() => _SafeLabAppState();
 }
 
+/// Owns the shared state. Screens receive it through their constructors and ask
+/// for changes through callbacks; `setState` then rebuilds the app.
 class _SafeLabAppState extends State<SafeLabApp> {
-  late final SafeLabState state;
+  late SafeLabState _state;
+  late final SafeLabServices _services;
+  late final OfflineData _offline;
 
   @override
   void initState() {
     super.initState();
-    state = SafeLabState(widget.store);
+    _state = SafeLabState(preferences: widget.preferences);
+    _services = widget.createServices(() => _state.languageTag);
+    _offline = OfflineData(
+      _services.offlineCache,
+      onError: (error) => debugPrint('The offline copy failed: $error'),
+    );
+    // A copy left by an earlier run belongs to a session that no longer exists.
+    unawaited(_offline.forget());
+  }
+
+  SessionService get _session => _services.session;
+
+  void _toggleTheme() => _changePreferences(_state.withThemeToggled());
+
+  void _toggleLanguage() => _changePreferences(_state.withLanguageToggled());
+
+  /// Applies the change at once and then stores it.
+  Future<void> _changePreferences(SafeLabState next) async {
+    setState(() => _state = next);
+    await savePreferencesSafely(
+      widget.preferencesStore,
+      next.preferences,
+      onError: (error) => debugPrint('Preferences were not saved: $error'),
+    );
+  }
+
+  /// Failures are thrown to the sign-in screen, which explains them.
+  Future<void> _signIn(String identifier, String password) async {
+    final workspace = await _session.signIn(identifier, password);
+    if (workspace == null || !mounted) return;
+    _show(workspace);
+  }
+
+  /// Shows data just received from the server and keeps a copy of it.
+  void _show(Workspace workspace) {
+    setState(() => _state = _state.signedInWith(workspace));
+    unawaited(_offline.remember(workspace));
+  }
+
+  /// Leaves the signed-in screens and removes the copy on the device.
+  void _leave([SessionExpired? reason]) {
+    unawaited(_offline.forget());
+    setState(() => _state = _state.signedOut(reason: reason));
+  }
+
+  /// Brings the latest data and permissions, or closes a session the server no
+  /// longer accepts. Failures are thrown to the shell, which offers to retry.
+  Future<void> _refresh() async {
+    final SessionRefresh result;
+    try {
+      result = await _session.refresh();
+    } on Exception catch (error) {
+      if (isConnectionFailure(error)) await _showOfflineCopy();
+      rethrow;
+    }
+    if (!mounted) return;
+    switch (result) {
+      case SessionRefreshed(:final workspace):
+        _show(workspace);
+      case SessionExpired():
+        _leave(result);
+      case SessionRefreshDiscarded():
+        break;
+    }
+  }
+
+  Future<void> _showOfflineCopy() async {
+    final current = _state.workspace;
+    if (current == null) return;
+    final copy = await _offline.recall(current);
+    // The session may have ended while the copy was being read.
+    if (copy == null || !mounted || !identical(_state.workspace, current)) {
+      return;
+    }
+    setState(() => _state = _state.signedInWith(copy));
+  }
+
+  /// Sends a change and returns whether the server saved it. Other failures are
+  /// thrown to the shell, which explains them.
+  Future<bool> _change(Future<void> Function() send) async {
+    final outcome = await _session.perform(send);
+    if (!mounted) return false;
+    switch (outcome) {
+      case ChangeSaved():
+        return true;
+      case ChangeEndedSession(:final expiry):
+        _leave(expiry);
+        return false;
+      case ChangeDiscarded():
+        return false;
+    }
+  }
+
+  /// Leaves the app at once; the token is revoked in the background.
+  void _signOut() {
+    unawaited(_session.signOut());
+    _leave();
   }
 
   @override
-  void dispose() {
-    state.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: state,
-    builder: (context, _) => MaterialApp(
-      title: 'SafeLab Flutter',
+  Widget build(BuildContext context) {
+    final workspace = _state.workspace;
+    return MaterialApp(
+      title: 'SafeLab',
       debugShowCheckedModeBanner: false,
-      theme: safeLabTheme(state.darkMode),
-      // Keep a phone-sized canvas when presenting the mobile prototype in a
-      // desktop browser. On Android phones the layout remains full-width.
+      theme: safeLabTheme(_state.darkMode),
+      // Chosen in the app, not taken from the device: English by default.
+      locale: _state.spanish ? spanishLocale : englishLocale,
+      supportedLocales: appLocales,
+      localizationsDelegates: appLocalizationsDelegates,
+      // Keep a phone-sized canvas when presenting the app in a desktop browser.
+      // On Android phones the layout remains full-width.
       builder: (context, child) {
         if (MediaQuery.sizeOf(context).width < 600) {
           return child ?? const SizedBox.shrink();
@@ -57,134 +170,25 @@ class _SafeLabAppState extends State<SafeLabApp> {
           ),
         );
       },
-      home: state.signedIn ? SafeLabShell(state: state) : LoginScreen(state: state),
-    ),
-  );
-}
-
-class SafeLabShell extends StatefulWidget {
-  const SafeLabShell({super.key, required this.state});
-  final SafeLabState state;
-
-  @override
-  State<SafeLabShell> createState() => _SafeLabShellState();
-}
-
-class _SafeLabShellState extends State<SafeLabShell> {
-  String page = 'overview';
-  String? recordId;
-  final List<(String, String?)> history = [];
-
-  void navigate(String destination, {String? id}) {
-    if (destination == page && id == recordId) return;
-    setState(() {
-      history.add((page, recordId));
-      page = destination;
-      recordId = id;
-    });
-  }
-
-  void goBack() {
-    if (history.isEmpty) {
-      selectPage('overview');
-      return;
-    }
-    final previous = history.removeLast();
-    setState(() { page = previous.$1; recordId = previous.$2; });
-  }
-
-  void selectPage(String destination) {
-    setState(() {
-      history.clear();
-      page = destination;
-      recordId = null;
-    });
-  }
-
-  String get sectionTitle => switch (page) {
-    'overview' => widget.state.isPlatform ? widget.state.t('Overview', 'Resumen') : widget.state.t('Home', 'Inicio'),
-    'organizations' || 'organizationDetail' => widget.state.t('Organizations', 'Organizaciones'),
-    'users' || 'userDetail' => widget.state.t('Users & permissions', 'Usuarios y permisos'),
-    'sensors' => widget.state.t('Sensors', 'Sensores'),
-    'alerts' => widget.state.t('Alerts & incidents', 'Alertas e incidentes'),
-    'equipment' => widget.state.t('Equipment', 'Equipos'),
-    'activity' => widget.state.t('Activity & audit', 'Actividad y auditoría'),
-    'subscriptions' => widget.state.t('Subscriptions', 'Suscripciones'),
-    'profile' => widget.state.t('My profile', 'Mi perfil'),
-    'more' => widget.state.t('More', 'Más'),
-    _ => widget.state.t('All records', 'Todos los registros'),
-  };
-
-  Widget get body {
-    final state = widget.state;
-    return switch (page) {
-      'overview' => OverviewScreen(state: state, onNavigate: navigate),
-      'organizations' => OrganizationsScreen(state: state, onNavigate: navigate),
-      'organizationDetail' => OrganizationDetailScreen(state: state, organizationId: recordId, onNavigate: navigate),
-      'users' => UsersScreen(state: state, onNavigate: navigate),
-      'userDetail' => UserDetailScreen(state: state, userId: recordId),
-      'profile' => ProfileScreen(state: state),
-      'more' => MoreScreen(state: state, onNavigate: navigate),
-      'sensors' || 'alerts' || 'equipment' || 'activity' || 'subscriptions' => OperationsScreen(state: state, kind: page, onNavigate: navigate),
-      _ when page.startsWith('recordDetail:') => OperationDetailScreen(state: state, kind: page.substring('recordDetail:'.length), recordId: recordId),
-      _ => OverviewScreen(state: state, onNavigate: navigate),
-    };
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final state = widget.state;
-    final isPlatform = state.isPlatform;
-    final destinations = isPlatform
-        ? <(String, String, IconData)>[
-            ('overview', state.t('Overview', 'Resumen'), Icons.grid_view_rounded),
-            ('organizations', state.t('Organizations', 'Empresas'), Icons.business_outlined),
-            ('activity', state.t('Activity', 'Actividad'), Icons.history_rounded),
-            ('more', state.t('More', 'Más'), Icons.apps_rounded),
-          ]
-        : <(String, String, IconData)>[
-            ('overview', state.t('Home', 'Inicio'), Icons.home_rounded),
-            ('sensors', state.t('Sensors', 'Sensores'), Icons.sensors_rounded),
-            ('alerts', state.t('Alerts', 'Alertas'), Icons.notifications_outlined),
-            ('equipment', state.t('Equipment', 'Equipos'), Icons.settings_outlined),
-            ('more', state.t('More', 'Más'), Icons.apps_rounded),
-          ];
-    final active = destinations.indexWhere((e) => e.$1 == page);
-    final selected = active >= 0 ? active : destinations.indexWhere((e) => e.$1 == 'more');
-
-    return Scaffold(
-      appBar: AppBar(
-        toolbarHeight: 72,
-        leadingWidth: 62,
-        leading: history.isNotEmpty
-            ? IconButton(onPressed: goBack, icon: const Icon(Icons.arrow_back, color: SafeLabPalette.primary), tooltip: 'Back')
-            : Padding(padding: const EdgeInsets.only(left: 15, top: 12, bottom: 12), child: const BrandLogo(size: 42)),
-        titleSpacing: 6,
-        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('SafeLab', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 19)),
-          Text(sectionTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: mutedColor(context), fontWeight: FontWeight.w500)),
-        ]),
-        actions: [
-          IconButton(onPressed: state.toggleTheme, icon: Icon(state.darkMode ? Icons.light_mode_outlined : Icons.dark_mode_outlined), tooltip: 'Theme'),
-          InkWell(onTap: state.toggleLanguage, borderRadius: BorderRadius.circular(50), child: CircleAvatar(radius: 21, backgroundColor: SafeLabPalette.primary, child: Text(state.spanish ? 'ES' : 'EN', style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold)))),
-          const SizedBox(width: 7),
-          InkWell(onTap: () => navigate('profile'), borderRadius: BorderRadius.circular(50), child: CircleAvatar(radius: 21, backgroundColor: SafeLabPalette.blue, child: Text(field(state.user ?? {}, 'initials', 'SL'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)))),
-          const SizedBox(width: 13),
-        ],
-      ),
-      body: body,
-      bottomNavigationBar: NavigationBar(
-        backgroundColor: panelColor(context),
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        indicatorColor: state.darkMode ? const Color(0xFFE4DFFF) : const Color(0xFFEDE9FE),
-        selectedIndex: selected < 0 ? 0 : selected,
-        onDestinationSelected: (index) => selectPage(destinations[index].$1),
-        destinations: destinations.map((item) => NavigationDestination(
-          icon: Icon(item.$3, color: mutedColor(context)),
-          selectedIcon: Icon(item.$3, color: SafeLabPalette.primary),
-          label: item.$2,
-        )).toList(),
-      ),
+      home: workspace == null
+          ? AuthFlow(
+              state: _state,
+              onSignIn: _signIn,
+              registration: _services.registration,
+              initialFailure: _state.sessionEnd,
+              onToggleTheme: _toggleTheme,
+              onToggleLanguage: _toggleLanguage,
+            )
+          : SafeLabShell(
+              state: _state,
+              workspace: workspace,
+              services: _services,
+              onRefresh: _refresh,
+              onChange: _change,
+              onToggleTheme: _toggleTheme,
+              onToggleLanguage: _toggleLanguage,
+              onSignOut: _signOut,
+            ),
     );
   }
 }
