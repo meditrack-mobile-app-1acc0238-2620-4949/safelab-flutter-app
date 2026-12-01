@@ -10,13 +10,14 @@ SafeLab is a laboratory cold-chain monitoring app. This repository is its Flutte
 - Read-only lists and details of sensors, alerts, incidents, equipment, maintenance history, facilities, assets, compliance, remote devices, commands, reports and the audit trail, with search and status filter.
 - CSV export of the records a list shows, copied to the clipboard.
 - Actions on alerts, incidents and compliance rules, and simulated remote commands, according to permissions and status.
+- Registration of sensors, incidents, maintenance, equipment and reports; edition of sensors, equipment and maintenance; deletion of sensors and equipment.
 - Automatic data updates while the app is in use.
 - Read-only copy of sensors, equipment and alerts, shown while the connection fails.
 - Read-only profile.
 - Sign out.
 - Light and dark themes, in English and Spanish.
 
-Creating, editing and deleting records, registration, profile editing, user and subscription management and the platform administrator console are pending. Sections that are not available yet say so: the app shows no sample data.
+Registration, profile editing, user and subscription management and the platform administrator console are pending. Sections that are not available yet say so: the app shows no sample data.
 
 ## Running
 
@@ -62,6 +63,28 @@ Remote commands are simulated by the API: no equipment is operated. Active alert
 - If the change was saved but that read fails, the app says "Saved; the list could not be updated."
 - If the connection fails while sending, the app warns that the change may have been saved.
 - A rejected change shows the reason given by the server.
+
+## Adding, editing and deleting
+
+| Screen | Adds | Edits | Deletes | Permission |
+|---|---|---|---|---|
+| Sensors | Add sensor | Configure / reading | yes | `sensors.configure` |
+| Alerts | Create incident | | | `incidents.create` |
+| Equipment | Record maintenance | Edit maintenance (history) | | `maintenance.manage` |
+| Facilities & assets, Equipment | Add equipment (Facilities & assets) | Edit | yes | `assets.manage` |
+| Reports & analytics | Generate report | | | `reports.export` |
+
+As in the Android app:
+
+- A new record belongs to the first facility assigned to the person; without one nothing can be registered.
+- A new sensor and a new maintenance belong to the first piece of equipment the person can see. A sensor starts as a temperature probe from 2 to 8 °C; maintenance is scheduled for today, with the person as responsible.
+- "Description or notes" is stored as the location of new equipment, and is not sent for sensors and reports.
+- Reports only register their data; no file is generated.
+- Only the general manager chooses who is responsible for equipment. Other people become responsible for what they register.
+- A new reading outside the limits makes the server raise an alert.
+- Deleting asks for confirmation, and the server refuses while other records are linked.
+
+A form keeps what was typed when the data is updated, when the connection is lost and when the server rejects it. An editor cannot be closed while it is saving.
 
 ## Offline data
 

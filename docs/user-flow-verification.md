@@ -7,20 +7,19 @@ columna de estado indica qué se ha comprobado en la app Flutter.
 
 ## Estado por flujo
 
-UF-01, la lectura de datos (UF-05 y UF-06) y las acciones de UF-02 y UF-03 están
-conectados a la API. Lo probado en emulador se detalla más abajo; el resto solo lo
-cubren las pruebas automáticas con datos simulados. UF-04 y UF-07 están
-pendientes.
+Los siete flujos están conectados a la API. Lo probado en emulador se detalla más
+abajo; el resto, incluidas todas las operaciones que modifican datos, solo lo
+cubren las pruebas automáticas con datos simulados.
 
 | Flujo | Código Android frente al informe | Estado en Flutter |
 |---|---|---|
 | UF-01 Inicio de sesión | Admite correo **o usuario**; el informe menciona solo correo. Los errores de red se muestran traducidos; la captura muestra el error técnico. | Implementado. Probado en emulador de Android contra la API con dos roles (ver abajo); falta probarlo en un celular físico. |
 | UF-02 Atender alerta | Las acciones dependen del permiso y del estado. Las capturas muestran un botón "Refresh data" que no existe. | Implementado. Sin probar contra la API. |
 | UF-03 Incidente | Investigar y resolver requieren `incidents.resolve`. Mismo botón en las capturas. | Implementado. Sin probar contra la API. |
-| UF-04 Límites de sensor | "Configure / reading" valida el rango; una lectura de texto debe borrarse o reemplazarse por un número. Los límites son por sensor, no por equipo (US25). Mismo botón en las capturas. | Pendiente. |
+| UF-04 Límites de sensor | "Configure / reading" valida el rango; una lectura de texto debe borrarse o reemplazarse por un número. Los límites son por sensor, no por equipo (US25). Mismo botón en las capturas. | Implementado. Sin probar contra la API. |
 | UF-05 Monitoreo | No hay botón de actualización: se actualiza al navegar, al volver a la app y cada 15 s; ante un fallo permite reintentar desde el aviso. El texto y las capturas presentan "Refresh data". | Implementado. En emulador, conteos, lista y detalle coincidieron con Android y la app se actualizó al volver a ella; el resto falta probarlo contra la API. |
-| UF-06 Buscar equipo | Coincide la búsqueda y "No matching records". Las capturas muestran además "Refresh data", que no existe, y "Export CSV", "Actions" y "Record maintenance"; las dos últimas modifican datos. | Búsqueda, detalle y exportación a CSV implementados. En emulador, el total de resultados coincidió con Android; la exportación se detalla abajo y el resto falta probarlo contra la API. Acciones sobre equipos y registro pendientes. |
-| UF-07 Registrar equipo | El alta está en Más › Sedes y activos, no en Equipos. "Description or notes" se guarda como ubicación. El mensaje de validación permanece hasta el siguiente guardado. | Pendiente. |
+| UF-06 Buscar equipo | Coincide la búsqueda y "No matching records". Las capturas muestran además "Refresh data", que no existe, y "Export CSV", "Actions" y "Record maintenance"; las dos últimas modifican datos. | Búsqueda, detalle y exportación a CSV implementados. En emulador, el total de resultados coincidió con Android; la exportación se detalla abajo y el resto falta probarlo contra la API. Acciones sobre equipos y registro de mantenimiento implementados, sin probar contra la API. |
+| UF-07 Registrar equipo | El alta está en Más › Sedes y activos, no en Equipos. "Description or notes" se guarda como ubicación. El mensaje de validación permanece hasta el siguiente guardado. | Implementado. Sin probar contra la API. |
 
 ## UF-01 paso a paso
 
@@ -62,6 +61,18 @@ bajo las listas de Alertas.
 "Close incident" aparece cuando el incidente está resuelto; la API rechaza cerrar
 uno sin resolver.
 
+## UF-04 paso a paso
+
+Ningún rol trae `sensors.configure`: el gerente debe concederlo a la cuenta.
+
+| Paso del informe | En Flutter |
+|---|---|
+| Abrir "Sensors" con permiso de configuración | La lista ofrece "Actions". |
+| Elegir "Configure / reading" | Diálogo "Edit record" con nombre, código, unidad, mínimo, máximo y lectura. |
+| Mínimo menor que máximo: guardar | Guarda la configuración y, si cambió, la lectura; el diálogo se cierra y se piden los datos de nuevo. |
+| Rango inválido: corregir y reintentar | "Invalid name or threshold range"; no se envía nada. |
+| Usuario sin permiso | La lista no ofrece "Actions". |
+
 ## UF-05 paso a paso
 
 | Paso del informe | En Flutter |
@@ -82,6 +93,16 @@ uno sin resolver.
 | Con coincidencias: lista filtrada y detalle | Igual, con el número de registros. |
 | Sin coincidencias: mensaje y cambiar el término | "No matching records"; al cambiar el término vuelve la lista. |
 | "Export CSV", visible en las capturas | Copia al portapapeles los registros que se muestran y lo indica. |
+
+## UF-07 paso a paso
+
+| Paso del informe | En Flutter |
+|---|---|
+| Abrir Más › Sedes y activos y elegir "Assets" | Lista de activos y botón "Add equipment" con permiso `assets.manage`. |
+| Abrir el formulario | "Name or title", "Description or notes" y, para el gerente, el empleado responsable. |
+| Completar y guardar | Se envía una vez, se piden los datos de nuevo y aparece "Record saved". |
+| Campos obligatorios vacíos: corregir y guardar | "Enter a name and select an assigned facility."; no se envía nada. |
+| Técnico | No hay botón para agregar. |
 
 ## Pruebas en emulador de Android
 
@@ -127,8 +148,8 @@ búsqueda y al filtro y con el apóstrofo ante posibles fórmulas. **El CSV no s
 pegado en ninguna hoja de cálculo.** La lectura de datos y la exportación no se han
 probado con otros roles. Tampoco se ha probado en un celular físico.
 
-Ninguna acción (alertas, incidentes, reglas y comandos remotos) se ha enviado a la
-API: las pruebas automáticas comprueban las rutas y los datos con un cliente
+Ninguna acción, alta, edición ni borrado se ha enviado a la API desde la app
+Flutter: las pruebas automáticas comprueban las rutas y los datos con un cliente
 simulado. La copia sin conexión tampoco se ha probado en un dispositivo; SQLite no
 se ejecuta en las pruebas automáticas, que usan una copia en memoria.
 
@@ -164,6 +185,14 @@ se ejecuta en las pruebas automáticas, que usan una copia en memoria.
 | Estados "escalated" y "completed-simulated" en español | como los escribe el servidor | "Escalado" y "Completado (simulado)" | un solo idioma |
 | Datos sin conexión | en el modo con API no guarda registros en el dispositivo | copia de solo lectura de sensores, equipos y alertas, con su fecha | consultar durante un corte |
 
+| Nombre de un equipo nuevo | exige que no esté vacío | exige de 3 a 120 caracteres, como la API | evitar un envío que se rechaza |
+| Descripción de un incidente | se envía sin revisar | exige de 8 a 500 caracteres, como la API | evitar un envío que se rechaza |
+| Alta rechazada | texto del error bajo el formulario | aviso superior con el mensaje del servidor; el formulario se conserva | un mensaje traducido |
+| Lectura rechazada tras guardar los límites | muestra el error técnico | aclara que la configuración se guardó y la lectura no | saber qué quedó guardado |
+| Editor sin conexión | permite intentar guardar | sigue abierto con "Save" desactivado | no perder lo escrito |
+| Estados en el editor de equipos | valor del servidor | nombre traducido | un solo idioma |
+| Confirmar un borrado | el diálogo espera la respuesta | se cierra; el progreso y el resultado se ven en la pantalla | un solo lugar para los avisos |
+
 ## Portapapeles y cierre de sesión
 
 El CSV copiado **permanece en el portapapeles del dispositivo después de cerrar
@@ -173,7 +202,6 @@ o el sistema lo borre. La app no vacía el portapapeles.
 ## Pendiente
 
 - Probar contra la API lo indicado en "Sin probar contra la API".
-- Altas, edición y borrado.
 - Registro, edición del perfil, usuarios, suscripción y consola de plataforma.
 - Probar con cuentas reales los demás roles.
 - Probar los flujos en un dispositivo físico.
