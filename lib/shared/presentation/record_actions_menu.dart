@@ -28,7 +28,14 @@ class RecordActionsMenu extends StatelessWidget {
       enabled: submit != null,
       tooltip: t('Actions for $recordTitle', 'Acciones de $recordTitle'),
       position: PopupMenuPosition.under,
-      onSelected: (action) => submit?.call(action.send),
+      onSelected: (action) {
+        switch (action) {
+          case SendAction(:final send):
+            submit?.call(send);
+          case OpenAction(:final open):
+            open();
+        }
+      },
       itemBuilder: (context) => [
         for (final action in actions)
           PopupMenuItem(

@@ -13,7 +13,7 @@ List<RecordAction> ruleRecordActions(
   final status = toggledRuleStatus(rule);
   final pauses = status == 'paused';
   return [
-    RecordAction(
+    SendAction(
       labelEn: pauses ? 'Pause rule' : 'Activate rule',
       labelEs: pauses ? 'Pausar regla' : 'Activar regla',
       send: () => gateway.setRuleStatus(rule.id, status),

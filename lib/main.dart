@@ -4,9 +4,13 @@ import 'alerts_incidents/infrastructure/alerts_api.dart';
 import 'app/app.dart';
 import 'app/services.dart';
 import 'environmental_compliance/infrastructure/compliance_api.dart';
+import 'equipment_maintenance/infrastructure/maintenance_api.dart';
+import 'facility_assets/infrastructure/assets_api.dart';
 import 'identity_access/application/session_service.dart';
 import 'identity_access/infrastructure/identity_api.dart';
 import 'remote_actuation/infrastructure/remote_api.dart';
+import 'reporting_analytics/infrastructure/reports_api.dart';
+import 'sensor_monitoring/infrastructure/sensors_api.dart';
 import 'shared/application/preferences_store.dart';
 import 'shared/infrastructure/database/sqflite_offline_cache.dart';
 import 'shared/infrastructure/database/sqflite_preferences_store.dart';
@@ -41,5 +45,9 @@ SafeLabServices _createServices(String Function() languageTag) {
     alerts: AlertsApi(client),
     compliance: ComplianceApi(client),
     remote: RemoteApi(client),
+    assets: AssetsApi(client),
+    sensors: SensorsApi(client),
+    maintenance: MaintenanceApi(client),
+    reports: ReportsApi(client),
   );
 }

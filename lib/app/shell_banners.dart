@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../shared/application/api_exception.dart';
 import '../shared/presentation/error_messages.dart';
 import 'app_state.dart';
 import 'app_theme.dart';
@@ -27,10 +26,7 @@ String describeNotice(ChangeNotice notice, Translate t) => switch (notice) {
     'Saved; the list could not be updated.',
     'Guardado; no se pudo actualizar la lista.',
   ),
-  // The request may have reached the server before the connection failed.
-  ChangeFailed(error: final ApiNetworkException error) =>
-    '${describeError(error, t)} ${t('The change may have been saved: check before repeating it.', 'Es posible que el cambio se haya guardado: revisa antes de repetirlo.')}',
-  ChangeFailed(:final error) => describeChangeError(error, t),
+  ChangeFailed(:final error) => describeFailedChange(error, t),
 };
 
 class ChangeBanner extends StatelessWidget {

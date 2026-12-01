@@ -62,5 +62,7 @@ SessionUser testUser({
   lastName: 'Rojas Torres',
   phone: '999888777',
   organizationName: 'Test Laboratory',
+  fullName: 'Ana María Rojas Torres',
+  facilityIds: const ['fac-1'],
   permissions: permissions ?? defaultPermissions[role] ?? const {},
 );

@@ -5,7 +5,6 @@ import '../alerts_incidents/presentation/acknowledge_panel.dart';
 import '../alerts_incidents/presentation/alert_views.dart';
 import '../dashboard_insights/presentation/dashboard_screen.dart';
 import '../remote_actuation/domain/remote_command.dart';
-import '../remote_actuation/presentation/remote_command_dialog.dart';
 import '../remote_actuation/presentation/remote_command_panel.dart';
 import '../remote_actuation/presentation/remote_views.dart';
 import '../shared/application/sync_controller.dart';
@@ -22,11 +21,13 @@ import 'app_state.dart';
 import 'app_theme.dart';
 import 'appearance_controls.dart';
 import 'destinations.dart';
+import 'entries.dart';
 import 'more_screen.dart';
 import 'pending_screens.dart';
 import 'record_actions.dart';
 import 'services.dart';
 import 'shell_banners.dart';
+import 'shell_dialogs.dart';
 import 'sync_banner.dart';
 
 /// Frame of the signed-in app: top bar, bottom bar and the open screens. It
@@ -67,7 +68,6 @@ class _SafeLabShellState extends State<SafeLabShell>
   static const _framePageKey = ValueKey('frame');
   static const _tabPageKey = ValueKey('tab');
   static const _profilePageKey = ValueKey('profile');
-  static const _commandPageKey = ValueKey('command');
 
   /// The frame and the record dialog above it.
   final _frameNavigator = GlobalKey<NavigatorState>();
@@ -86,8 +86,8 @@ class _SafeLabShellState extends State<SafeLabShell>
   /// that the dialog follows the latest data.
   ({CollectionView view, String id})? _detail;
 
-  /// The device whose command is being confirmed.
-  String? _commandTarget;
+  /// A dialog about a change of one record.
+  ShellDialog? _dialog;
 
   /// While a change is on its way, no other one can be sent.
   bool _sending = false;
@@ -134,7 +134,7 @@ class _SafeLabShellState extends State<SafeLabShell>
       _section = null;
     }
     if (_detailRecord == null) _detail = null;
-    if (_commandActuator == null) _commandTarget = null;
+    if (_dialog != null && _dialogContent == null) _dialog = null;
     // Newer data from the server makes that warning obsolete.
     if (_notice is ChangeSavedNotRefreshed &&
         !identical(oldWidget.workspace, widget.workspace) &&
@@ -177,12 +177,26 @@ class _SafeLabShellState extends State<SafeLabShell>
         ]
       : const [];
 
-  DataRecord? get _commandActuator {
-    for (final actuator in _commandable) {
-      if (actuator.id == _commandTarget) return actuator;
-    }
-    return null;
+  Widget? get _dialogContent {
+    final dialog = _dialog;
+    return dialog == null
+        ? null
+        : buildShellDialog(
+            dialog,
+            state: widget.state,
+            workspace: widget.workspace,
+            services: widget.services,
+            // A dialog disables itself while it sends.
+            onSubmit: _submit,
+            onClose: () => setState(() => _dialog = null),
+          );
   }
+
+  static LocalKey _dialogKey(ShellDialog dialog) =>
+      ValueKey<ShellDialog>(dialog);
+
+  void _openDialog(DialogKind kind, RecordCollection collection, String id) =>
+      setState(() => _dialog = (kind: kind, collection: collection, id: id));
 
   /// The platform console arrives later; meanwhile that role only has its
   /// profile and the way out.
@@ -197,7 +211,7 @@ class _SafeLabShellState extends State<SafeLabShell>
   bool get _canGoBack =>
       _screenCanPop ||
       _detail != null ||
-      _commandTarget != null ||
+      _dialog != null ||
       _hasOpenScreen ||
       (_tab != MainTab.home && _tabs.contains(MainTab.home));
 
@@ -213,7 +227,10 @@ class _SafeLabShellState extends State<SafeLabShell>
 
   /// Sends one change and then loads the data again, since only that shows what
   /// the server saved. The change is never repeated.
-  Future<bool> _submit(Future<void> Function() send) async {
+  Future<bool> _submit(
+    Future<void> Function() send, {
+    void Function(Object error)? onFailure,
+  }) async {
     if (_sending || !_online) return false;
     setState(() {
       _sending = true;
@@ -226,7 +243,11 @@ class _SafeLabShellState extends State<SafeLabShell>
       return true;
     } on Exception catch (error) {
       if (mounted) {
-        _notice = ChangeFailed(error);
+        if (onFailure == null) {
+          _notice = ChangeFailed(error);
+        } else {
+          onFailure(error);
+        }
         _sync.refresh();
       }
       return false;
@@ -240,7 +261,8 @@ class _SafeLabShellState extends State<SafeLabShell>
   void _goBack() {
     for (final navigator in [_frameNavigator, _screenNavigator]) {
       if (navigator.currentState?.canPop() ?? false) {
-        navigator.currentState!.pop();
+        // A dialog that is saving refuses to close.
+        navigator.currentState!.maybePop();
         return;
       }
     }
@@ -319,23 +341,32 @@ class _SafeLabShellState extends State<SafeLabShell>
         onOpenProfile: _openProfile,
         onSignOut: widget.onSignOut,
       ),
-      final tab => _records(tab.views),
+      final tab => _records(tab.views, tab.entry),
     };
   }
 
-  Widget _records(List<CollectionView> views) => RecordsScreen(
-    state: widget.state,
-    workspace: widget.workspace,
-    views: views,
-    onOpenRecord: _openRecord,
-    onChangeList: _sync.refresh,
-    actionsFor: _online
-        ? (view, record) =>
-              recordActions(view.collection, record, _user, widget.services)
-        : null,
-    onSubmit: _onSubmit,
-    footer: _panels(views),
-  );
+  Widget _records(List<CollectionView> views, EntryKind? entry) =>
+      RecordsScreen(
+        state: widget.state,
+        workspace: widget.workspace,
+        views: views,
+        onOpenRecord: _openRecord,
+        onChangeList: _sync.refresh,
+        actionsFor: _online
+            ? (view, record) => recordActions(
+                view.collection,
+                record,
+                _user,
+                widget.services,
+                open: (kind) => _openDialog(kind, view.collection, record.id),
+              )
+            : null,
+        entry: _online
+            ? entryOption(entry, widget.workspace, widget.services)
+            : null,
+        onSubmit: _onSubmit,
+        footer: _panels(views),
+      );
 
   /// Shortcuts to changes, below the lists of some screens.
   List<Widget> _panels(List<CollectionView> views) => [
@@ -356,14 +387,13 @@ class _SafeLabShellState extends State<SafeLabShell>
         actuators: _commandable,
         onChoose: _sending
             ? null
-            : (actuator) => setState(() => _commandTarget = actuator.id),
+            : (actuator) => _openDialog(
+                DialogKind.command,
+                RecordCollection.actuators,
+                actuator.id,
+              ),
       ),
   ];
-
-  void _sendCommand(String actuatorId, RemoteCommand command) {
-    setState(() => _commandTarget = null);
-    _submit(() => widget.services.remote.send(actuatorId, command));
-  }
 
   /// Screens from bottom to top: the tab, a section of More and the profile.
   List<Page<void>> get _pages {
@@ -386,7 +416,7 @@ class _SafeLabShellState extends State<SafeLabShell>
                     title: state.t(section.titleEn, section.titleEs),
                     subtitle: user.organizationName,
                   )
-                : _records(section.views),
+                : _records(section.views, section.entry),
           ),
         ),
       if (_profileOpen)
@@ -412,10 +442,15 @@ class _SafeLabShellState extends State<SafeLabShell>
       _navigate(() => _profileOpen = false);
     } else if (section != null && page.key == ValueKey(section)) {
       _navigate(() => _section = null);
-    } else if (page.key == _commandPageKey) {
-      setState(() => _commandTarget = null);
     } else if (page is _DialogPage) {
-      setState(() => _detail = null);
+      final dialog = _dialog;
+      final detail = _detail;
+      if (dialog != null && page.key == _dialogKey(dialog)) {
+        setState(() => _dialog = null);
+      } else if (detail != null &&
+          page.key == ValueKey((detail.view.collection, detail.id))) {
+        setState(() => _detail = null);
+      }
     }
   }
 
@@ -432,7 +467,8 @@ class _SafeLabShellState extends State<SafeLabShell>
     final state = widget.state;
     final detail = _detail;
     final record = _detailRecord;
-    final actuator = _commandActuator;
+    final dialog = _dialog;
+    final dialogContent = _dialogContent;
     // The system back button follows the same order as the one in the top bar.
     // This PopScope is the only one that decides what it does, so the reports of
     // the nested navigators stop here instead of reaching Android.
@@ -457,16 +493,8 @@ class _SafeLabShellState extends State<SafeLabShell>
                   record: record,
                 ),
               ),
-            if (actuator != null)
-              _DialogPage(
-                key: _commandPageKey,
-                child: RemoteCommandDialog(
-                  state: state,
-                  actuator: actuator,
-                  onConfirm: (command) => _sendCommand(actuator.id, command),
-                  onCancel: () => setState(() => _commandTarget = null),
-                ),
-              ),
+            if (dialog != null && dialogContent != null)
+              _DialogPage(key: _dialogKey(dialog), child: dialogContent),
           ],
           onDidRemovePage: _forgetPage,
         ),

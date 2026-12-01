@@ -9,21 +9,32 @@ import '../sensor_monitoring/presentation/sensor_views.dart';
 import '../shared/domain/session_user.dart';
 import '../shared/presentation/collection_view.dart';
 
+/// The records a screen lets the user add.
+enum EntryKind { sensor, maintenance, incident, asset, report }
+
 /// Destinations of the bottom bar, in the order Android shows them.
 enum MainTab {
   home(Permissions.dashboardView, 'Home', 'Inicio'),
-  sensors(Permissions.sensorsView, 'Sensors', 'Sensores', [sensorsView]),
+  sensors(Permissions.sensorsView, 'Sensors', 'Sensores', [
+    sensorsView,
+  ], EntryKind.sensor),
   alerts(Permissions.incidentsView, 'Alerts', 'Alertas', [
     alertsView,
     incidentsView,
-  ]),
+  ], EntryKind.incident),
   equipment(Permissions.maintenanceView, 'Equipment', 'Equipos', [
     equipmentView,
     maintenanceView,
-  ]),
+  ], EntryKind.maintenance),
   more(null, 'More', 'Más');
 
-  const MainTab(this.permission, this.en, this.es, [this.views = const []]);
+  const MainTab(
+    this.permission,
+    this.en,
+    this.es, [
+    this.views = const [],
+    this.entry,
+  ]);
 
   /// `null` for the tab everyone has.
   final String? permission;
@@ -32,6 +43,7 @@ enum MainTab {
 
   /// Record lists of the tab. Home and More have screens of their own.
   final List<CollectionView> views;
+  final EntryKind? entry;
 }
 
 /// Screens opened from the More tab.
@@ -41,6 +53,7 @@ enum MoreSection {
     titleEn: 'Facilities & assets',
     titleEs: 'Sedes y activos',
     views: [facilitiesView, assetsView],
+    entry: EntryKind.asset,
   ),
   compliance(
     permission: Permissions.complianceView,
@@ -65,6 +78,7 @@ enum MoreSection {
     titleEn: 'Reports & analytics',
     titleEs: 'Reportes y análisis',
     views: [reportsView],
+    entry: EntryKind.report,
   ),
   audit(
     permission: Permissions.auditView,
@@ -99,6 +113,7 @@ enum MoreSection {
     this.descriptionEn = '',
     this.descriptionEs = '',
     this.views = const [],
+    this.entry,
   }) : cardEn = cardEn ?? titleEn,
        cardEs = cardEs ?? titleEs;
 
@@ -119,6 +134,7 @@ enum MoreSection {
 
   /// Record lists of the section, empty while it is not available.
   final List<CollectionView> views;
+  final EntryKind? entry;
 }
 
 List<MainTab> tabsFor(SessionUser user) => [

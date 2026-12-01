@@ -1,8 +1,12 @@
 import 'package:safelab_flutter_app/alerts_incidents/infrastructure/alerts_api.dart';
 import 'package:safelab_flutter_app/app/services.dart';
 import 'package:safelab_flutter_app/environmental_compliance/infrastructure/compliance_api.dart';
+import 'package:safelab_flutter_app/equipment_maintenance/infrastructure/maintenance_api.dart';
+import 'package:safelab_flutter_app/facility_assets/infrastructure/assets_api.dart';
 import 'package:safelab_flutter_app/identity_access/application/session_service.dart';
 import 'package:safelab_flutter_app/remote_actuation/infrastructure/remote_api.dart';
+import 'package:safelab_flutter_app/reporting_analytics/infrastructure/reports_api.dart';
+import 'package:safelab_flutter_app/sensor_monitoring/infrastructure/sensors_api.dart';
 
 import 'fake_api_client.dart';
 import 'fake_identity_gateway.dart';
@@ -22,5 +26,9 @@ SafeLabServices fakeServices({
     alerts: AlertsApi(client),
     compliance: ComplianceApi(client),
     remote: RemoteApi(client),
+    assets: AssetsApi(client),
+    sensors: SensorsApi(client),
+    maintenance: MaintenanceApi(client),
+    reports: ReportsApi(client),
   );
 }
